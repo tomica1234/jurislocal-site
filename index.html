@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#09090b">
   <meta name="description" content="依頼者の情報を外部AIに送らない。JurisLocalは、法律事務所の所内サーバーで動くローカルAIと案件管理環境を構築します。">
   <title>JurisLocal | 依頼者の情報を、事務所の中で扱うローカルAI</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <script id="jurislocal-form-config">
     /* =====================================================================
        ▼ Googleフォーム設定（ここを1か所書き換えるだけで反映されます）
@@ -114,23 +117,17 @@ h1, h2, h3 { font-feature-settings: "palt" 1; }
   padding: 8px 0;
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex-shrink: 0; }
-.brand-mark {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: linear-gradient(180deg, #27272a, #111114);
-  box-shadow: var(--specular);
+.brand-logo {
+  width: 26px;
+  height: 30px;
+  flex: none;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, .45)) drop-shadow(0 2px 8px rgba(0, 0, 0, .55));
 }
-.brand-mark::after {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--em-bright);
-  box-shadow: 0 0 10px var(--em);
-  content: "";
+.footer-brand .brand-logo {
+  width: 22px;
+  height: 25px;
 }
 .brand-name { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .brand-by { color: var(--muted); font: 500 11px var(--mono); }
@@ -1942,7 +1939,7 @@ to { opacity: 1; transform: none; }
 <body>
   <header class="site-header">
     <nav class="nav" aria-label="メインナビゲーション">
-      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">JurisLocal</span><span class="brand-by">by Alteor</span></a>
+      <a class="brand" href="#top"><img class="brand-logo" src="alteor-mark.png" alt="Alteor" width="26" height="30"><span class="brand-name">JurisLocal</span><span class="brand-by">by Alteor</span></a>
       <div class="nav-links" id="nav-links">
         <a href="#local-ai">ローカルAIの理由</a>
         <a href="#demo">操作デモ</a>
@@ -2405,7 +2402,7 @@ to { opacity: 1; transform: none; }
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <a class="footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"></span><span>JurisLocal</span><span class="brand-by">by Alteor</span></a>
+      <a class="footer-brand" href="#top"><img class="brand-logo" src="alteor-mark.png" alt="Alteor" width="22" height="25"><span>JurisLocal</span><span class="brand-by">by Alteor</span></a>
       <span>法律事務所向け ローカルAI案件ワークスペース</span>
       <span>© 2026 Alteor</span>
     </div>
