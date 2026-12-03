@@ -1,0 +1,3065 @@
+<!doctype html>
+<html lang="ja" class="no-story">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="依頼者の情報を外部AIに送らない。JurisLocalは、法律事務所の所内サーバーで動くローカルAIと案件管理環境を構築します。">
+  <title>JurisLocal | 依頼者の情報を、事務所の中で扱うローカルAI</title>
+  <script id="jurislocal-form-config">
+    /* =====================================================================
+       ▼ Googleフォーム設定（ここを1か所書き換えるだけで反映されます）
+       Googleフォーム画面の「送信」→「<>（埋め込みHTML）」の src URL、
+       または「https://docs.google.com/forms/d/e/.../viewform」を貼り付けてください。
+       （※通常の viewform URL でも自動で embedded=true を付与して埋め込みます）
+       ===================================================================== */
+    window.JURISLOCAL_FORM_CONFIG = {
+      formUrl: "https://docs.google.com/forms/d/e/1FAIpQLSejEZIZf7Hah_oF9ZRZT_3YUJ4_HToWf-6lJcCWU79mtoGfjw/viewform?embedded=true",
+      height: 1680 // フォームの項目数に合わせて高さ(px)を調整できます
+    };
+  </script>
+  <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.className = 'story-on';</script>
+  <link rel="stylesheet" href="workflows.css">
+  <style>
+/* ==========================================================================
+   JurisLocal — 案C-1：OBSIDIAN VAULT（純黒 × シルバー × シグナルエメラルド）
+   Zero Navy / Zero Ivory / Pure Modern Sans-Serif (Linear × Apple Pro Grade)
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+  --bg: #09090b;
+  --band: #0e0e11;
+  --surface: #131317;
+  --surface-2: #19191f;
+  --ink: #fafafa;
+  --secondary: #a1a1aa;
+  --muted: #71717a;
+  --line: rgba(255, 255, 255, .09);
+  --line-strong: rgba(255, 255, 255, .17);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, .08);
+
+  --em: #10b981;
+  --em-bright: #34d399;
+  --em-soft: rgba(16, 185, 129, .12);
+  --em-line: rgba(52, 211, 153, .36);
+  --warn: #f43f5e;
+  --warn-soft: rgba(244, 63, 94, .12);
+
+  --sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --content: 1200px;
+  --header-h: 68px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; background: var(--bg); }
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.8;
+  line-break: strict;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; }
+img { max-width: 100%; }
+h1, h2, h3 { font-feature-settings: "palt" 1; }
+:focus-visible { outline: 2.5px solid var(--em-bright); outline-offset: 3px; }
+
+.wrap { width: min(var(--content), calc(100% - 48px)); margin-inline: auto; }
+.nb { display: inline-block; }
+
+/* ライトUI埋め込みカード */
+.workflow-board, .task-example, .poc-shell {
+  color-scheme: light;
+  --surface: #ffffff;
+  --raised: #f4f4f5;
+  --ink: #18181b;
+  --secondary: #52525b;
+  --muted: #71717a;
+  --hairline: rgba(24, 24, 27, .1);
+  --hairline-strong: rgba(24, 24, 27, .18);
+  --accent: #059669;
+  color: var(--ink);
+}
+.workflow-board { border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; }
+.workflow-board .workflow-tabs { background: #f4f4f5; border-bottom-color: #e4e4e7; }
+.workflow-board .workflow-tabs > button { border-right-color: #e4e4e7; }
+.workflow-board .workflow-tabs > button:hover { background: #ebebee; }
+.workflow-board .workflow-tabs > button[aria-selected="true"] > strong { color: #047857; }
+.workflow-board .workflow-tabs > button[aria-selected="true"]::after { background: #059669; }
+
+/* --- Header --- */
+.site-header {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  background: rgba(9, 9, 11, .82);
+  border-bottom: 1px solid var(--line);
+  -webkit-backdrop-filter: saturate(150%) blur(16px);
+  backdrop-filter: saturate(150%) blur(16px);
+}
+.nav {
+  width: min(1240px, calc(100% - 48px));
+  min-height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-inline: auto;
+  padding: 8px 0;
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex-shrink: 0; }
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #27272a, #111114);
+  box-shadow: var(--specular);
+}
+.brand-mark::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--em-bright);
+  box-shadow: 0 0 10px var(--em);
+  content: "";
+}
+.brand-name { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+.brand-by { color: var(--muted); font: 500 11px var(--mono); }
+.nav-links { display: flex; align-items: center; gap: clamp(14px, 1.9vw, 24px); }
+.nav-links a { position: relative; padding: 6px 2px; color: var(--secondary); font-size: 13.5px; font-weight: 500; white-space: nowrap; transition: color .16s ease; }
+.nav-links a:hover, .nav-links a.is-active { color: var(--ink); }
+.nav-links a.is-active::after { position: absolute; right: 0; bottom: 0; left: 0; height: 1.5px; background: var(--em-bright); content: ""; }
+.nav-right { display: flex; align-items: center; gap: 10px; flex: none; }
+.menu-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.menu-toggle .icon-close { display: none; }
+.menu-toggle[aria-expanded="true"] .icon-open { display: none; }
+.menu-toggle[aria-expanded="true"] .icon-close { display: block; }
+
+/* --- Buttons --- */
+.nav-action, .button {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.nav-action { min-height: 38px; padding-inline: 15px; font-size: 13px; }
+.nav-action, .button-primary {
+  border-color: #ffffff;
+  background: #fafafa;
+  color: #09090b;
+  box-shadow: 0 10px 26px -12px rgba(255, 255, 255, .35);
+}
+.nav-action:hover, .button-primary:hover {
+  background: var(--em-bright);
+  border-color: var(--em-bright);
+  color: #041d15;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -10px rgba(16, 185, 129, .55);
+}
+.button-quiet:hover { border-color: rgba(255, 255, 255, .34); background: rgba(255, 255, 255, .08); }
+.arrow { display: inline-block; font-size: 14px; line-height: 1; }
+
+/* --- Hero: Obsidian Hardware Enclave --- */
+.o-story { position: relative; border-bottom: 1px solid var(--line); background: var(--bg); }
+.o-sticky { position: relative; overflow: hidden; padding-block: 48px 56px; }
+.o-sticky::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(50% 60% at 74% 42%, rgba(16, 185, 129, .11), transparent 70%),
+    radial-gradient(40% 50% at 12% 10%, rgba(255, 255, 255, .04), transparent 65%);
+  content: "";
+}
+.o-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: clamp(28px, 4vw, 60px);
+}
+.o-panels { display: grid; gap: 48px; min-width: 0; }
+.o-panel { min-width: 0; }
+.o-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 22px;
+  padding: 5px 13px 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .03);
+  box-shadow: var(--specular);
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.o-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--em-bright); box-shadow: 0 0 10px var(--em); animation: o-blink 2.2s ease-in-out infinite; }
+.o-badge b { color: var(--em-bright); font: 600 11px var(--mono); letter-spacing: .06em; white-space: nowrap; }
+
+.o-panel h1 {
+  margin: 0;
+  font-size: clamp(36px, 4.7vw, 64px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -.04em;
+  background: linear-gradient(180deg, #ffffff 30%, #a1a1aa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.o-panel h1 > span { display: block; white-space: nowrap; }
+.o-em {
+  background: linear-gradient(110deg, #6ee7b7 0%, #10b981 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.o-step-no {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--em-bright);
+  font: 600 12px var(--mono);
+  letter-spacing: .12em;
+}
+.o-step-no::after { width: 38px; height: 1px; background: linear-gradient(90deg, var(--em-bright), transparent); content: ""; }
+.o-panel h2 {
+  margin: 0;
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 700;
+  line-height: 1.26;
+  letter-spacing: -.035em;
+  color: var(--ink);
+}
+.o-panel h2 em { font-style: normal; color: var(--em-bright); }
+.o-lead { max-width: 470px; margin: 20px 0 0; color: var(--secondary); font-size: 15.5px; line-height: 1.85; }
+.o-fine { max-width: 450px; margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.75; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.o-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 24px; }
+.o-link { color: var(--em-bright); font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--em-line); padding-bottom: 2px; }
+.o-skip { color: var(--muted); font-size: 13px; }
+.o-skip:hover { color: var(--ink); }
+.o-scrollhint { display: none; align-items: center; gap: 12px; margin: 26px 0 0; color: var(--muted); font-size: 12.5px; }
+.o-scrollhint i { position: relative; width: 2px; height: 22px; overflow: hidden; background: rgba(255, 255, 255, .14); border-radius: 2px; }
+.o-scrollhint i::after { position: absolute; inset: 0; background: var(--em-bright); content: ""; animation: o-hint 1.9s ease infinite; }
+
+/* Hardware Enclave Frame */
+.o-visual { position: sticky; top: calc(var(--header-h) + 24px); min-width: 0; }
+.vault-chassis {
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #16161b 0%, #0d0d10 100%);
+  box-shadow: var(--specular), 0 32px 72px -30px rgba(0, 0, 0, .9);
+}
+.vault-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 0 4px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.vault-id { color: var(--secondary); font: 500 11.5px var(--mono); letter-spacing: .05em; white-space: nowrap; }
+.vault-id strong { color: var(--ink); }
+.vault-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border: 1px solid var(--em-line);
+  border-radius: 999px;
+  background: var(--em-soft);
+  color: var(--em-bright);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: box-shadow .35s ease, background-color .35s ease;
+}
+.vault-lock svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.enclave {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  aspect-ratio: 680 / 460;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #09090b;
+  overflow: hidden;
+}
+.enclave canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ev-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: rgba(15, 15, 18, .9);
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: color .3s ease, border-color .3s ease, background-color .3s ease;
+}
+.ev-label--ext { border-style: dashed; color: var(--muted); }
+.ev-zone { position: absolute; top: 9.8%; left: 7.5%; color: var(--em-bright); font: 600 10px var(--mono); letter-spacing: .1em; pointer-events: none; }
+
+.o-story[data-step="1"] .ev-label--core,
+.o-story[data-step="1"] .ev-label--docs { border-color: var(--em-bright); color: var(--em-bright); background: rgba(16, 185, 129, .14); }
+.o-story[data-step="2"] .vault-lock { background: var(--em); color: #041d15; box-shadow: 0 0 18px rgba(16, 185, 129, .45); }
+.o-story[data-step="2"] .ev-label--ext { border-color: rgba(244, 63, 94, .6); color: var(--warn); }
+.o-story[data-step="3"] .ev-label--desk { border-color: #fafafa; color: #09090b; background: #fafafa; }
+
+.vault-telemetry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #0a0a0d;
+  font-size: 12px;
+}
+.vt-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vt-cell + .vt-cell { padding-left: 12px; border-left: 1px solid var(--line); }
+.vt-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--em-bright); box-shadow: 0 0 8px var(--em); animation: o-blink 2s ease-in-out infinite; }
+.vt-key { color: var(--muted); font: 500 10.5px var(--mono); white-space: nowrap; }
+.vt-val { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-pill { padding: 1px 8px; border-radius: 4px; background: var(--em-soft); color: var(--em-bright); font: 600 11.5px var(--mono); white-space: nowrap; }
+
+.o-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.o-rail li { min-width: 0; }
+.o-rail button {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 10px 8px 6px;
+  border: 0;
+  border-top: 2px solid rgba(255, 255, 255, .12);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .25s ease, color .25s ease;
+}
+.o-rail button small { font: 600 10px var(--mono); letter-spacing: .08em; opacity: .7; }
+.o-rail button span { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.o-rail button:hover { color: var(--ink); }
+.o-rail li.is-active button { border-top-color: rgba(52, 211, 153, .45); color: var(--secondary); }
+.o-rail li.is-current button { border-top-color: var(--em-bright); color: var(--em-bright); }
+.o-rail li.is-current button span { font-weight: 700; }
+
+@media (min-width: 960px) and (min-height: 660px) {
+  .story-on .o-story { height: 270vh; }
+  .story-on .o-sticky { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); display: grid; align-items: center; padding-block: 16px; }
+  .story-on .o-stage { align-items: center; }
+  .story-on .o-panels { gap: 0; }
+  .story-on .o-panel { grid-area: 1 / 1; align-self: center; opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity .36s ease, transform .36s ease, visibility 0s linear .36s; }
+  .story-on .o-story[data-step="0"] .o-panel[data-for="0"],
+  .story-on .o-story[data-step="1"] .o-panel[data-for="1"],
+  .story-on .o-story[data-step="2"] .o-panel[data-for="2"],
+  .story-on .o-story[data-step="3"] .o-panel[data-for="3"] { opacity: 1; visibility: visible; transform: none; transition-delay: .08s, .08s, 0s; }
+  .story-on .o-visual { position: relative; top: auto; }
+  .story-on .o-scrollhint { display: flex; }
+}
+@media (max-width: 959px), (max-height: 659px) {
+  .story-on .o-panels { gap: 0; }
+  .story-on .o-panel { display: none; }
+  .story-on .o-story[data-step="0"] .o-panel[data-for="0"],
+  .story-on .o-story[data-step="1"] .o-panel[data-for="1"],
+  .story-on .o-story[data-step="2"] .o-panel[data-for="2"],
+  .story-on .o-story[data-step="3"] .o-panel[data-for="3"] { display: block; }
+  .story-on .o-visual { position: relative; top: auto; }
+}
+
+/* --- Spec Strip --- */
+.spec-strip { border-bottom: 1px solid var(--line); background: var(--band); }
+.spec-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.spec-item { padding: 22px 20px; }
+.spec-item + .spec-item { border-left: 1px solid var(--line); }
+.spec-item small { display: block; margin-bottom: 5px; color: var(--em-bright); font: 600 10.5px var(--mono); letter-spacing: .1em; }
+.spec-item strong { display: block; color: var(--ink); font-size: 14.5px; font-weight: 600; }
+.spec-item span { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+
+/* --- Sections --- */
+.section { padding-block: 100px; }
+.section-band { background: var(--band); border-block: 1px solid var(--line); }
+.section-head { display: grid; grid-template-columns: minmax(180px, .42fr) minmax(0, 1.58fr); gap: 36px; align-items: start; margin-bottom: 48px; }
+.section-head > div { min-width: 0; }
+.section-label, .eyebrow { display: inline-flex; align-items: center; gap: 10px; color: var(--em-bright); font: 600 12px var(--mono); letter-spacing: .1em; }
+.section-label { padding-top: 8px; }
+.section-label::before, .eyebrow::before { width: 18px; height: 1.5px; flex: none; background: currentColor; content: ""; }
+.section h2, .deployment h2 { margin: 0; font-size: clamp(28px, 3.5vw, 42px); font-weight: 700; line-height: 1.28; letter-spacing: -.035em; text-wrap: balance; }
+.section-intro { max-width: 660px; margin: 16px 0 0; color: var(--secondary); font-size: 15px; line-height: 1.85; }
+
+/* --- Comparison --- */
+.risk-copy { max-width: 740px; margin-bottom: 44px; }
+.risk-copy h2 { margin-top: 12px; }
+.risk-copy h2 em { font-style: normal; color: var(--em-bright); }
+.risk-intro { margin: 16px 0 0; color: var(--secondary); font-size: 15px; }
+.risk-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.risk-card {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--specular);
+}
+.risk-card.is-warning { border-color: rgba(244, 63, 94, .3); background: linear-gradient(180deg, rgba(244, 63, 94, .06), transparent 40%), var(--surface); }
+.risk-card.is-local { border-color: var(--em-line); background: linear-gradient(180deg, rgba(16, 185, 129, .08), transparent 44%), var(--surface); box-shadow: var(--specular), 0 24px 56px -34px rgba(16, 185, 129, .35); }
+.risk-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.risk-card-label { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.risk-card.is-warning .risk-card-label { background: var(--warn-soft); color: #fb7185; }
+.risk-card.is-local .risk-card-label { background: var(--em-soft); color: var(--em-bright); }
+.risk-card-code { color: var(--muted); font: 500 11px var(--mono); }
+.risk-card h3 { margin: 14px 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.risk-card.is-warning h3 { color: #fda4af; }
+.risk-card > p { margin: 0; color: var(--secondary); font-size: 14px; }
+.o-diagram { width: 100%; height: auto; display: block; margin: 16px 0; border: 1px solid var(--line); border-radius: 10px; background: #09090b; aspect-ratio: 5 / 3; }
+.o-diagram text { fill: #e4e4e7; font-family: var(--sans); font-size: 12.5px; }
+.o-diagram .dg-dim { fill: var(--muted); }
+.o-diagram .dg-fill { fill: #18181b; }
+.o-diagram .dg-line { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.o-diagram .dg-wall-open { fill: rgba(255, 255, 255, .02); stroke: rgba(255, 255, 255, .28); stroke-width: 1.4; stroke-dasharray: 5 6; }
+.o-diagram .dg-wall-closed { fill: rgba(16, 185, 129, .05); stroke: var(--em-bright); stroke-width: 1.8; }
+.o-diagram .dg-route-warn { fill: none; stroke: rgba(244, 63, 94, .55); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.o-diagram .dg-route-local { fill: none; stroke: rgba(52, 211, 153, .45); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.o-diagram .dg-cloud { fill: rgba(244, 63, 94, .08); stroke: #fb7185; stroke-width: 1.5; stroke-linejoin: round; }
+.o-diagram .dg-dot-warn { fill: #fb7185; }
+.o-diagram .dg-dot-local { fill: var(--em-bright); }
+.o-diagram .dg-core { fill: var(--em); }
+.o-diagram .dg-core-text { fill: #041d15; font-size: 11px; font-weight: 700; }
+.o-diagram .dg-ring { fill: none; stroke: rgba(255, 255, 255, .38); stroke-width: 1.2; stroke-dasharray: 18 10; transform-box: fill-box; transform-origin: center; animation: o-spin 16s linear infinite; }
+.o-diagram .dg-accent { fill: none; stroke: var(--em-bright); stroke-width: 1.5; stroke-linecap: round; }
+.risk-points { display: grid; gap: 8px; margin: 16px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: 13.5px; color: var(--secondary); }
+.risk-points li { display: flex; align-items: baseline; gap: 10px; line-height: 1.65; }
+.risk-points li::before { font-weight: 700; flex: none; }
+.risk-card.is-warning .risk-points li::before { content: "×"; color: #fb7185; }
+.risk-card.is-local .risk-points li::before { content: "✓"; color: var(--em-bright); }
+.risk-points strong { color: var(--ink); font-weight: 600; }
+.risk-source { grid-column: 1 / -1; margin: 4px 0 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 13px; line-height: 1.8; }
+.risk-source a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.risk-source a:hover { color: var(--em-bright); }
+
+/* --- Demo --- */
+.demo-section { padding-block: 16px 100px; }
+.demo-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: 44px;
+  padding: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: radial-gradient(60% 100% at 100% 0%, rgba(16, 185, 129, .12), transparent 60%), var(--surface);
+  box-shadow: var(--specular);
+}
+.demo-copy { min-width: 0; }
+.demo-copy h2 { margin: 14px 0 16px; font-size: clamp(26px, 2.9vw, 35px); font-weight: 700; line-height: 1.3; letter-spacing: -.03em; }
+.demo-copy > p { margin: 0 0 24px; color: var(--secondary); font-size: 15px; }
+.demo-hints { display: grid; gap: 10px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--secondary); font-size: 14px; }
+.demo-hints span { display: flex; align-items: center; gap: 10px; }
+.demo-hints b { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--em-soft); color: var(--em-bright); font: 600 11px var(--mono); }
+.demo-note { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
+.demo-preview { min-width: 0; }
+.poc-shell { overflow: hidden; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: #fff; box-shadow: 0 28px 64px -28px rgba(0, 0, 0, .85); }
+.poc-topbar { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #e4e4e7; background: #fafafa; font-size: 12px; }
+.poc-title { display: flex; align-items: center; gap: 10px; font-weight: 600; color: #18181b; }
+.poc-dots { display: inline-flex; gap: 5px; }
+.poc-dots i { width: 8px; height: 8px; border-radius: 50%; background: #d4d4d8; }
+.poc-addr { padding: 2px 10px; border: 1px solid #d4d4d8; border-radius: 999px; background: #fff; color: #047857; font: 500 11px var(--mono); white-space: nowrap; }
+#poc-panel { display: grid; aspect-ratio: 2450 / 1832; place-items: center; overflow: hidden; background: #f4f4f5; }
+.poc-image { width: 100%; height: 100%; display: block; object-fit: contain; transition: opacity .18s ease; }
+.poc-image.is-switching { opacity: .35; }
+.preview-link { position: relative; display: block; width: 100%; height: 100%; }
+.preview-action { position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 8px; background: #09090b; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 8px 20px rgba(0, 0, 0, .24); }
+.preview-link:hover .preview-action { background: #059669; }
+.screen-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.screen-tab { min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: #0c0c0f; color: var(--secondary); font-size: 13px; font-weight: 500; cursor: pointer; }
+.screen-tab:hover { color: var(--ink); border-color: rgba(255, 255, 255, .35); }
+.screen-tab[aria-selected="true"] { border-color: #fafafa; background: #fafafa; color: #09090b; font-weight: 600; }
+.screen-caption { flex-basis: 100%; margin: 6px 0 0; color: var(--secondary); font-size: 14px; }
+.screen-caption strong { color: var(--ink); }
+.poc-notice { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+
+/* --- Tasks --- */
+.task-grid { display: grid; gap: 18px; }
+.key-card {
+  display: grid;
+  grid-template-columns: 148px minmax(200px, .82fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: 28px;
+  padding: 26px 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--specular);
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.key-card:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.task-illus-box { width: 148px; height: 104px; display: grid; place-items: center; padding: 10px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: #f4f4f5; }
+.task-illustration { width: 100%; height: 100%; display: block; object-fit: contain; }
+.task-title { min-width: 0; }
+.card-meta { margin-bottom: 6px; color: var(--em-bright); font: 600 11.5px var(--mono); letter-spacing: .08em; }
+.key-card h3 { margin: 0 0 6px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.key-card .task-desc { margin: 0; color: var(--secondary); font-size: 14px; }
+.task-example-shell { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #0a0a0d; }
+.task-example-label { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--muted); font: 500 10.5px var(--mono); }
+.task-example { min-width: 0; font-size: 13px; }
+.sorting-example { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sorting-group { padding: 11px; border: 1px solid #e4e4e7; border-top: 3px solid #10b981; border-radius: 8px; background: #fff; }
+.sorting-group > span { display: block; margin-bottom: 4px; color: #71717a; font-size: 11px; font-weight: 600; }
+.sorting-group strong { font-size: 13px; font-weight: 600; }
+.sorting-missing { border-top-color: #f59e0b; background: #fffbeb; }
+.draft-example { padding: 13px 15px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fff; }
+.draft-example-title { display: flex; align-items: center; gap: 10px; padding-bottom: 9px; border-bottom: 1px solid #e4e4e7; font-weight: 600; }
+.draft-example-title > span { padding: 2px 7px; border-radius: 4px; background: #ecfdf5; color: #047857; font-size: 11px; font-weight: 600; }
+.draft-example-sections { display: grid; gap: 4px; margin-top: 9px; color: #52525b; font-size: 12px; }
+.comparison-example { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr); align-items: center; gap: 8px; }
+.comparison-example > div { padding: 10px 12px; border: 1px solid #fecdd3; border-radius: 8px; background: #fff1f2; }
+.comparison-example > div > span { display: block; margin-bottom: 2px; color: #71717a; font-size: 11px; }
+.comparison-example strong { color: #be123c; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.comparison-sign { color: #fb7185; font-size: 20px; font-weight: 700; text-align: center; }
+.comparison-example > p { grid-column: 1 / -1; margin: 4px 0 0; color: #a1a1aa; font-size: 12px; }
+
+/* --- Principles & Flow --- */
+.principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.principle { padding: 26px; border: 1px solid var(--line); border-top: 2px solid var(--em-bright); border-radius: 14px; background: var(--surface); box-shadow: var(--specular); }
+.principle-icon { width: 24px; height: 24px; display: block; margin-bottom: 14px; fill: none; stroke: var(--em-bright); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.principle h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.principle p { margin: 0; color: var(--secondary); font-size: 14px; }
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 24px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); }
+.flow-step { padding: 22px; }
+.flow-step + .flow-step { border-left: 1px solid var(--line); }
+.flow-step-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.flow-step .num { color: var(--em-bright); font: 600 11.5px var(--mono); }
+.flow-icon { width: 20px; height: 20px; fill: none; stroke: var(--secondary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.flow-step h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; }
+.flow-step p { margin: 0; color: var(--secondary); font-size: 13px; }
+
+/* --- Workflow Frame --- */
+.workflow-frame { padding: 12px; border: 1px solid var(--line-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--specular), 0 28px 64px -32px rgba(0, 0, 0, .85); }
+.workflow-frame-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 4px 8px 12px; font-size: 12px; }
+.workflow-frame-bar strong { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; }
+.workflow-frame-bar strong i { width: 7px; height: 7px; border-radius: 50%; background: var(--em-bright); }
+.workflow-frame-bar span { color: var(--muted); }
+.workflow-footnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 13px; }
+.workflow-footnote p { margin: 0; }
+.workflow-footnote > a { color: var(--em-bright); border-bottom: 1px solid var(--em-line); padding-bottom: 2px; font-weight: 600; }
+
+/* --- Deployment --- */
+.deployment { padding-block: 100px; }
+.deployment-layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: clamp(36px, 5.5vw, 72px); align-items: start; }
+.deployment-layout > div { min-width: 0; }
+.deployment h2 { margin: 14px 0 16px; }
+.deployment-copy { margin: 0; color: var(--secondary); font-size: 15px; }
+.deployment-copy strong { color: var(--ink); }
+.spec-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 24px 0 0; padding: 0; list-style: none; }
+.spec-chips li { display: flex; align-items: center; gap: 8px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; }
+.spec-chips li::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--em-bright); content: ""; }
+.deployment-steps { position: relative; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--specular); }
+.deployment-steps::before { position: absolute; top: 72px; bottom: 36px; left: 38px; width: 1px; background: var(--line-strong); content: ""; }
+.deployment-head { padding: 16px 24px; border-bottom: 1px solid var(--line); color: var(--secondary); font-size: 13px; font-weight: 600; }
+.deployment-step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.deployment-step:last-child { border-bottom: 0; }
+.deployment-step-label { position: relative; z-index: 1; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--em-line); border-radius: 50%; background: #09090b; color: var(--em-bright); font: 600 11px var(--mono); }
+.deployment-step h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+.deployment-step p { margin: 0; color: var(--secondary); font-size: 14px; }
+
+/* --- FAQ --- */
+.faq-grid { display: grid; grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); gap: 56px; align-items: start; }
+.faq-grid > div { min-width: 0; }
+.faq-grid .section-label { padding-top: 0; margin-bottom: 12px; }
+.faq-grid h2 { max-width: 360px; font-size: clamp(28px, 3vw, 36px); }
+.faq-list { border-top: 1px solid var(--line-strong); }
+details.faq { border-bottom: 1px solid var(--line); border-left: 2px solid transparent; transition: background-color .16s ease, border-color .16s ease; }
+details.faq[open] { background: var(--surface); border-left-color: var(--em-bright); }
+details.faq summary { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 16px; color: var(--ink); font-size: 15.5px; font-weight: 600; cursor: pointer; list-style: none; }
+details.faq summary:hover { color: var(--em-bright); }
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary::after { color: var(--muted); content: "+"; font: 20px var(--mono); flex: none; }
+details.faq[open] summary::after { color: var(--em-bright); content: "−"; }
+.faq-answer { max-width: 720px; margin: 0; padding: 0 44px 22px 16px; color: var(--secondary); font-size: 14.5px; line-height: 1.85; }
+.faq-answer strong { color: var(--ink); }
+
+/* --- Consult (Embedded Google Forms) & Footer --- */
+.consult { padding-block: 48px 104px; }
+.consult-panel {
+  position: relative;
+  overflow: visible;
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  align-items: start;
+  gap: clamp(28px, 4vw, 48px);
+  padding: clamp(28px, 4vw, 48px);
+  border: 1px solid var(--em-line);
+  border-radius: 20px;
+  background: radial-gradient(60% 120% at 0% 0%, rgba(16, 185, 129, .16), transparent 60%), var(--surface);
+  box-shadow: var(--specular), 0 28px 64px -38px rgba(16, 185, 129, .32);
+}
+.consult-copy {
+  position: sticky;
+  top: calc(var(--header-h) + 28px);
+  min-width: 0;
+}
+.consult h2 {
+  margin: 12px 0 14px;
+  font-size: clamp(24px, 2.8vw, 34px);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -.03em;
+}
+.consult-lead {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 14.5px;
+  line-height: 1.85;
+}
+.consult-points {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.consult-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.6;
+}
+.consult-points li::before {
+  content: "✓";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--em-soft);
+  border: 1px solid var(--em-line);
+  color: var(--em-bright);
+  font-size: 11px;
+  font-weight: 800;
+}
+.consult-assurance {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(9, 9, 11, .6);
+  display: grid;
+  gap: 8px;
+}
+.consult-assurance-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.consult-assurance-item i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--em-bright);
+}
+.consult-assurance-item strong { color: var(--ink); font-weight: 600; }
+.consult-demo-row {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.consult-demo-label {
+  color: var(--muted);
+  font-size: 12px;
+  width: 100%;
+}
+
+/* Right column: Google Forms Embed Shell */
+.consult-form-shell {
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #0b0b0e;
+  overflow: hidden;
+  box-shadow: 0 24px 56px -24px rgba(0, 0, 0, .75);
+}
+.consult-form-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #111115;
+}
+.consult-form-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.consult-form-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--em-bright);
+  box-shadow: 0 0 10px rgba(52, 211, 153, .75);
+}
+.consult-form-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.consult-form-badge {
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--secondary);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+.consult-form-ext {
+  color: var(--em-bright);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity .15s ease;
+}
+.consult-form-ext:hover { opacity: .8; text-decoration: underline; }
+.consult-form-ext[hidden] { display: none; }
+
+/* Live iframe container (light card inside obsidian shell so Google Forms blends cleanly) */
+.consult-iframe-wrap {
+  position: relative;
+  background: #ffffff;
+  min-height: 540px;
+}
+.consult-iframe-wrap[hidden] { display: none; }
+.consult-iframe-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+  transition: opacity .25s ease;
+  pointer-events: none;
+}
+.consult-iframe-wrap.is-loaded .consult-iframe-loading { opacity: 0; }
+.consult-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid #e2e8f0;
+  border-top-color: #10b981;
+  border-radius: 50%;
+  animation: o-spin .75s linear infinite;
+}
+.consult-form-iframe {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 680px;
+  border: 0;
+  background: #ffffff;
+}
+
+/* Setup-ready placeholder shown while formUrl is empty */
+.consult-form-placeholder {
+  padding: 26px 24px 28px;
+  background: linear-gradient(180deg, #101014 0%, #0b0b0e 100%);
+  display: grid;
+  gap: 20px;
+}
+.consult-form-placeholder[hidden] { display: none; }
+.consult-setup-banner {
+  padding: 14px 16px;
+  border: 1px solid var(--em-line);
+  border-left: 3.5px solid var(--em-bright);
+  border-radius: 10px;
+  background: rgba(16, 185, 129, .08);
+  display: grid;
+  gap: 5px;
+}
+.consult-setup-banner strong {
+  color: var(--em-bright);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.consult-setup-banner p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.consult-setup-banner code {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, .45);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.consult-preview-fields {
+  display: grid;
+  gap: 14px;
+}
+.consult-preview-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.consult-preview-field {
+  display: grid;
+  gap: 6px;
+}
+.consult-preview-field span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.consult-preview-field em {
+  font-style: normal;
+  color: var(--em-bright);
+  font-size: 10.5px;
+}
+.consult-preview-box {
+  min-height: 40px;
+  padding: 10px 13px;
+  border: 1px dashed rgba(255, 255, 255, .14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .025);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.consult-preview-box.is-tall { min-height: 82px; }
+.consult-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.consult-preview-chips b {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .03);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.consult-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.consult-preview-submit {
+  padding: 9px 20px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, .18);
+  border: 1px solid var(--em-line);
+  color: var(--em-bright);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.footer { padding: 28px 0 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.footer-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 700; }
+
+@keyframes o-blink { 50% { opacity: .35; } }
+@keyframes o-spin { to { transform: rotate(360deg); } }
+@keyframes o-hint { 0% { transform: translateY(-100%); } 65%, 100% { transform: translateY(100%); } }
+.reveal-on .rv { opacity: 0; transform: translateY(16px); transition: opacity .65s cubic-bezier(.2, .7, .2, 1), transform .65s cubic-bezier(.2, .7, .2, 1); }
+.reveal-on .rv.is-in { opacity: 1; transform: none; }
+
+@media (max-width: 1040px) { .nav-links { gap: 14px; } .nav-links a { font-size: 13px; } .brand-by { display: none; } }
+@media (max-width: 959px) {
+  .o-sticky { padding-block: 32px 42px; }
+  .o-stage { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .o-visual { max-width: 600px; width: 100%; margin-inline: auto; }
+  .spec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spec-item:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
+  .spec-item:nth-child(4) { border-top: 1px solid var(--line); }
+  .section-head, .demo-layout, .principles, .deployment-layout, .faq-grid { grid-template-columns: minmax(0, 1fr); }
+  .section-label { padding-top: 0; }
+  .key-card { grid-template-columns: 112px minmax(160px, .85fr) minmax(0, 1.25fr); gap: 20px; padding: 20px; }
+  .task-illus-box { width: 112px; height: 84px; }
+  .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow-step:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
+  .flow-step:nth-child(4) { border-top: 1px solid var(--line); }
+  .consult-panel { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .consult-copy { position: static; }
+}
+@media (max-width: 760px) {
+  :root { --header-h: 62px; }
+  .wrap { width: min(calc(100% - 32px), var(--content)); }
+  .nav { width: calc(100% - 32px); gap: 10px; }
+  .menu-toggle { display: inline-flex; }
+  .nav-links { position: absolute; top: calc(100% + 6px); left: 16px; right: 16px; display: none; flex-direction: column; align-items: stretch; padding: 8px 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 20px 44px rgba(0, 0, 0, .65); }
+  .nav-links.is-open { display: flex; }
+  .nav-links a { padding: 13px 0; font-size: 15px; }
+  .nav-links a + a { border-top: 1px solid var(--line); }
+  .nav-links a.is-active::after { display: none; }
+  .nav-links a.is-active { color: var(--em-bright); }
+  .o-badge { font-size: 11px; padding: 4px 11px 4px 9px; }
+  .o-panel h1 { font-size: clamp(29px, 8.4vw, 42px); }
+  .vault-chassis { padding: 10px; }
+  .vault-id span { display: none; }
+  .ev-label { font-size: 8.8px; padding: 1px 5px; }
+  .ev-zone { font-size: 8.5px; }
+  .vault-telemetry { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: 11px; }
+  .vt-cell:nth-child(3) { display: none; }
+  .o-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .o-rail button { padding: 8px; border: 1px solid var(--line); border-top: 2px solid rgba(255, 255, 255, .14); border-radius: 8px; background: var(--surface); }
+  .o-rail li.is-current button { border-color: var(--em-line); border-top-color: var(--em-bright); }
+  .spec-grid, .risk-cards, .flow, .spec-chips, .dialog-checks { grid-template-columns: minmax(0, 1fr); }
+  .spec-item { padding: 15px 0; }
+  .spec-item + .spec-item, .flow-step + .flow-step { border-left: 0; border-top: 1px solid var(--line); }
+  .section, .deployment { padding-block: 68px; }
+  .demo-layout { padding: 20px; }
+  .poc-addr { display: none; }
+  .key-card { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 18px; }
+  .task-illus-box { width: 84px; height: 70px; padding: 6px; }
+  .task-example-shell { grid-column: 1 / -1; }
+  .consult-panel { padding: 24px 18px; }
+  .consult h2 .nb { display: inline; }
+  .consult-preview-row { grid-template-columns: minmax(0, 1fr); }
+  .consult-form-bar { padding: 11px 14px; }
+  .consult-form-bar-title { white-space: nowrap; }
+  .consult-form-badge { display: none; }
+  .consult-form-placeholder { padding: 20px 16px 22px; }
+  .footer-inner { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  .o-badge i, .vt-dot, .o-diagram .dg-ring, .o-scrollhint i::after { animation: none; }
+}
+
+/* --- Local LLM Streaming Console (Obsidian Vault) --- */
+.llm-live {
+  margin-bottom: 24px;
+  overflow: hidden;
+  border: 1px solid var(--em-line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #131318 0%, #0b0b0e 100%);
+  box-shadow: var(--specular), 0 24px 60px -34px rgba(16, 185, 129, .35);
+}
+.llm-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  padding: 13px 18px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, .02);
+}
+.llm-head-left { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.llm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--em-bright); box-shadow: 0 0 10px var(--em); }
+.llm-live.is-streaming .llm-dot { animation: o-blink 1s ease-in-out infinite; }
+.llm-model { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); font: 600 10.5px var(--mono); letter-spacing: .05em; }
+.llm-head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 600 11.5px var(--mono); color: var(--secondary); }
+.llm-metric { display: inline-flex; align-items: center; gap: 6px; }
+.llm-metric b { padding: 2px 7px; border-radius: 4px; background: var(--em-soft); color: var(--em-bright); }
+.llm-replay { padding: 5px 11px; border: 1px solid var(--line-strong); border-radius: 7px; background: rgba(255, 255, 255, .04); color: var(--ink); font: 600 12px var(--sans); cursor: pointer; }
+.llm-replay:hover { border-color: var(--em-bright); color: var(--em-bright); }
+.llm-prompts { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: #0d0d11; }
+.llm-prompts button { padding: 6px 13px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--secondary); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .16s ease; }
+.llm-prompts button:hover { color: var(--ink); border-color: var(--line-strong); }
+.llm-prompts button[aria-selected="true"] { border-color: var(--em-line); background: var(--em-soft); color: var(--em-bright); }
+.llm-body { padding: 18px 20px; }
+.llm-input-row { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .025); }
+.llm-prompt-tag { flex: none; padding: 2px 7px; border-radius: 4px; background: rgba(255, 255, 255, .08); color: var(--secondary); font: 700 10px var(--mono); letter-spacing: .06em; }
+.llm-prompt-text { margin: 0; color: var(--ink); font-size: 13.5px; line-height: 1.65; }
+.llm-output { min-height: 224px; margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: #070709; font-size: 14px; line-height: 1.9; color: #e4e4e7; }
+.llm-h { color: var(--em-bright); font-weight: 700; }
+.llm-b { color: #ffffff; font-weight: 700; }
+.llm-ref { display: inline-block; margin-inline: 2px; padding: 0 6px; border: 1px solid var(--em-line); border-radius: 4px; background: var(--em-soft); color: var(--em-bright); font: 600 11px/1.5 var(--mono); vertical-align: baseline; }
+.llm-warn { padding: 1px 6px; border-radius: 4px; background: var(--warn-soft); color: #fda4af; font-weight: 600; }
+.llm-note { color: var(--secondary); font-size: 13px; }
+.llm-cursor { display: inline-block; margin-left: 2px; color: var(--em-bright); animation: llm-caret .85s steps(2, start) infinite; }
+.llm-live:not(.is-streaming) .llm-cursor { opacity: .4; }
+.llm-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--muted); font: 500 12px var(--mono); }
+@keyframes llm-caret { 50% { opacity: 0; } }
+@media (max-width: 760px) {
+  .llm-model { display: none; }
+  .llm-head, .llm-prompts, .llm-body { padding-inline: 14px; }
+  .llm-output { min-height: 268px; padding: 14px; font-size: 13px; }
+}
+
+
+/* ==========================================================================
+   Full-Site Motion Choreography (60fps GPU-Composited, Reduced-Motion Safe)
+   ========================================================================== */
+:root {
+  --mo-accent: #34d399;
+  --mo-soft: rgba(52, 211, 153, .14);
+  --mo-glow: rgba(16, 185, 129, .24);
+  --mo-sheen: rgba(52, 211, 153, .08);
+  --mo-flow-bg: rgba(16, 185, 129, .09);
+}
+
+/* 1. ヘッダー下部のスクロール進捗バー */
+.scroll-progress {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--mo-accent), transparent 140%);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 2. ヒーロー初回入場スタガー */
+.mo-on .hero-enter {
+  opacity: 0;
+  transform: translateY(22px);
+  animation: mo-hero-in .85s cubic-bezier(.16, 1, .3, 1) var(--d, 0ms) forwards;
+}
+@keyframes mo-hero-in {
+  to { opacity: 1; transform: none; }
+}
+
+/* 3. ヒーローカードの繊細な3Dチルト対応 */
+.vault-chassis, .schem-box, .monolith {
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s ease;
+  will-change: transform;
+}
+
+/* 4. 全セクション・リッチなスクロール出現（方向・スケール・スタガー） */
+.mo-on .mo-rv {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity .75s cubic-bezier(.16, 1, .3, 1), transform .75s cubic-bezier(.16, 1, .3, 1);
+  transition-delay: var(--rv-d, 0ms);
+}
+.mo-on .mo-rv[data-mo="left"] { transform: translate(-24px, 14px); }
+.mo-on .mo-rv[data-mo="right"] { transform: translate(24px, 14px); }
+.mo-on .mo-rv[data-mo="scale"] { transform: translateY(18px) scale(.965); }
+.mo-on .mo-rv.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* 5. 比較リスト・仕様チップの連鎖ポップイン */
+.mo-on .risk-points li,
+.mo-on .spec-chips li {
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: opacity .5s cubic-bezier(.16, 1, .3, 1), transform .5s cubic-bezier(.16, 1, .3, 1);
+  transition-delay: var(--li-d, 0ms);
+}
+.mo-on .is-in .risk-points li,
+.mo-on .is-in .spec-chips li,
+.mo-on .spec-chips.is-in li {
+  opacity: 1;
+  transform: none;
+}
+
+/* 6. カード上のカーソル追従スポットライト＆ホバー立体感 */
+.risk-card, .key-card, .principle, .spec-item, .spec-card {
+  position: relative;
+  transition: transform .28s cubic-bezier(.16, 1, .3, 1), border-color .28s ease, box-shadow .28s ease, background-color .28s ease;
+}
+.risk-card::after, .principle::after, .spec-card::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), var(--mo-sheen), transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s ease;
+  content: "";
+}
+.risk-card:hover::after, .principle:hover::after, .spec-card:hover::after { opacity: 1; }
+.principle:hover, .spec-card:hover { transform: translateY(-3px); }
+.key-card:hover .task-illus-box { transform: translateY(-2px) scale(1.03); }
+.task-illus-box { transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+
+/* 7. 不一致記号（≠）の注意喚起パルス */
+.comparison-sign {
+  display: inline-block;
+  animation: mo-mismatch 2.4s ease-in-out infinite;
+}
+@keyframes mo-mismatch {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: .72; }
+}
+
+/* 8. 運用フロー（STEP 01→04）の自動循環アクティブ・パルス */
+.flow-step {
+  position: relative;
+  transition: background-color .45s ease, transform .35s cubic-bezier(.16, 1, .3, 1), border-color .45s ease;
+}
+.flow-step::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2.5px;
+  background: var(--mo-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform .55s cubic-bezier(.16, 1, .3, 1);
+  content: "";
+}
+.flow-step.is-pulse {
+  background: var(--mo-flow-bg);
+}
+.flow-step.is-pulse::before {
+  transform: scaleX(1);
+}
+
+/* 9. 導入ステップの縦タイムライン描画＆ホバー */
+.deployment-step {
+  transition: background-color .25s ease, transform .25s ease;
+}
+.deployment-step:hover {
+  background: var(--mo-soft);
+}
+.deployment-step-label {
+  transition: transform .3s cubic-bezier(.16, 1, .3, 1), box-shadow .3s ease;
+}
+.deployment-step:hover .deployment-step-label {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px var(--mo-soft);
+}
+
+/* 10. ワークフロータブ・FAQ開閉のマイクロアニメーション */
+.workflow-panel:not([hidden]) {
+  animation: mo-panel-in .32s cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes mo-panel-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+details.faq summary::after {
+  transition: transform .25s cubic-bezier(.16, 1, .3, 1), color .2s ease;
+}
+details.faq[open] summary::after {
+  transform: rotate(180deg);
+}
+details.faq[open] .faq-answer {
+  animation: mo-faq-in .32s cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes mo-faq-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 11. プライマリボタンの光沢スイープ＆ダイアログ出現 */
+.button-primary, .button-white, .button-light {
+  position: relative;
+  overflow: hidden;
+}
+.button-primary::after, .button-white::after, .button-light::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, .28) 50%, transparent 75%);
+  transform: translateX(-130%);
+  transition: transform .65s cubic-bezier(.16, 1, .3, 1);
+  pointer-events: none;
+  content: "";
+}
+.button-primary:hover::after, .button-white:hover::after, .button-light:hover::after {
+  transform: translateX(130%);
+}
+to { opacity: 1; transform: none; }
+}
+
+/* 12. 画面デモ画像のスライド切替 */
+.poc-image.is-switching {
+  opacity: .2;
+  transform: scale(.988);
+}
+.poc-image {
+  transition: opacity .24s ease, transform .3s cubic-bezier(.16, 1, .3, 1);
+}
+
+/* 13. 相談パネルのゆるやかなアンビエント発光 */
+.consult-panel {
+  background-size: 130% 130%;
+  animation: mo-ambient 9s ease-in-out infinite alternate;
+}
+@keyframes mo-ambient {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-on .hero-enter, .mo-on .mo-rv, .mo-on .risk-points li, .mo-on .spec-chips li {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .comparison-sign, .consult-panel { animation: none !important; }
+  .scroll-progress { display: none; }
+}
+
+
+/* ==========================================================================
+   Kinetic Typography — 題名（H1 / H2 / セクションラベル）アニメーション
+   ========================================================================== */
+.kt-line {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: .08em;
+  margin-bottom: -.08em;
+}
+.kt-char {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+/* 初回表示（H1）＆スクロール出現（H2）のキネティック文字立ち上がり */
+.mo-on .kt-ready .kt-char {
+  opacity: 0;
+  transform: translateY(.52em) scale(.96);
+  filter: blur(6px);
+  transition:
+    opacity .62s cubic-bezier(.16, 1, .3, 1),
+    transform .68s cubic-bezier(.16, 1, .3, 1),
+    filter .58s cubic-bezier(.16, 1, .3, 1);
+  transition-delay: var(--cd, 0ms);
+}
+.mo-on .kt-ready.kt-in .kt-char {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+
+/* ObsidianのグラデーションH1は各文字スパンへ明示継承して発色を維持 */
+.o-panel h1 .kt-char {
+  background: linear-gradient(180deg, #ffffff 30%, #b4b4be 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.o-panel h1 .o-em .kt-char {
+  background: linear-gradient(110deg, #6ee7b7 0%, #10b981 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ヒーロー強調語句のアンダーライン描画＆光沢シマー */
+.o-em, .s-em, .t-hero h1 em {
+  position: relative;
+  display: inline-block;
+  width: fit-content;
+}
+.mo-on .o-em::after,
+.mo-on .s-em::after,
+.mo-on .t-hero h1 em::after {
+  position: absolute;
+  right: 0;
+  bottom: -.04em;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--mo-accent), transparent 115%);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform .85s cubic-bezier(.16, 1, .3, 1) .48s;
+  content: "";
+}
+.mo-on .kt-in .o-em::after,
+.mo-on .kt-in .s-em::after,
+.mo-on .kt-in em::after {
+  transform: scaleX(1);
+}
+
+/* セクション見出しの強調語句に穏やかな光沢パルス */
+.kt-in em {
+  animation: kt-em-glow 4.6s ease-in-out 1.1s infinite;
+}
+@keyframes kt-em-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+/* セクションラベル（01 / COMPARISON 等）のライン伸長＆トラッキング収束 */
+.mo-on .section-label,
+.mo-on .eyebrow {
+  opacity: 0;
+  letter-spacing: .2em;
+  transition: opacity .6s ease, letter-spacing .75s cubic-bezier(.16, 1, .3, 1);
+}
+.mo-on .section-label::before,
+.mo-on .eyebrow::before {
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform .65s cubic-bezier(.16, 1, .3, 1) .12s;
+}
+.mo-on .section-label.kt-in,
+.mo-on .eyebrow.kt-in {
+  opacity: 1;
+  letter-spacing: .1em;
+}
+.mo-on .section-label.kt-in::before,
+.mo-on .eyebrow.kt-in::before {
+  transform: scaleX(1);
+}
+
+/* ヒーローのステップ見出し（01〜03）切替時にも文字アニメーションを再発火 */
+.mo-on .o-story[data-step="1"] .o-panel[data-for="1"] h2 .kt-char,
+.mo-on .o-story[data-step="2"] .o-panel[data-for="2"] h2 .kt-char,
+.mo-on .o-story[data-step="3"] .o-panel[data-for="3"] h2 .kt-char,
+.mo-on .s-story[data-step="1"] .s-panel[data-for="1"] h2 .kt-char,
+.mo-on .s-story[data-step="2"] .s-panel[data-for="2"] h2 .kt-char,
+.mo-on .s-story[data-step="3"] .s-panel[data-for="3"] h2 .kt-char {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-on .kt-ready .kt-char,
+  .mo-on .section-label,
+  .mo-on .eyebrow {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    letter-spacing: .1em !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  .mo-on .section-label::before,
+  .mo-on .eyebrow::before,
+  .mo-on .o-em::after,
+  .mo-on .s-em::after,
+  .mo-on .t-hero h1 em::after {
+    transform: scaleX(1) !important;
+    transition: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   Workflow Board Readability & Visual Hierarchy Upgrade
+   ========================================================================== */
+.workflow-board {
+  color: #111827;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+/* 1. 上部4タブ：はっきり見分けられるコントラストと余白 */
+.workflow-board .workflow-tabs {
+  background: #f4f5f7;
+  border-bottom: 1.5px solid #d4d8df;
+}
+.workflow-board .workflow-tabs > button {
+  padding: 18px 22px;
+  gap: 4px;
+  border-right: 1px solid #dfe3ea;
+  transition: background-color .16s ease;
+}
+.workflow-board .workflow-tabs > button > span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.workflow-board .workflow-tabs > button > strong {
+  color: #374151;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.workflow-board .workflow-tabs > button[aria-selected="true"] {
+  background: #ffffff;
+}
+.workflow-board .workflow-tabs > button[aria-selected="true"] > span {
+  color: #065f46;
+}
+.workflow-board .workflow-tabs > button[aria-selected="true"] > strong {
+  color: #111827;
+}
+.workflow-board .workflow-tabs > button[aria-selected="true"]::after {
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: #059669;
+}
+
+/* 2. パネル見出し＆「確認前 / 確認後の例」スイッチを大きく明快に */
+.workflow-board .workflow-panel {
+  padding: 32px 30px;
+}
+.workflow-board .workflow-panel-header {
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 28px;
+  padding-bottom: 22px;
+  border-bottom: 1.5px solid #e5e7eb;
+}
+.workflow-board .workflow-panel-header h3 {
+  color: #111827;
+  font-size: clamp(21px, 2.2vw, 26px);
+  font-weight: 800;
+  line-height: 1.42;
+  letter-spacing: -.025em;
+}
+.workflow-board .workflow-panel-header p {
+  margin-top: 8px;
+  color: #374151;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.workflow-board .workflow-stage-control {
+  gap: 6px;
+  padding-top: 0;
+}
+.workflow-board .workflow-stage-control > span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 700;
+}
+.workflow-board .workflow-stage-control > div {
+  padding: 4px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+.workflow-board .workflow-stage-control button {
+  min-height: 38px;
+  padding: 6px 16px;
+  border-radius: calc(10px - 3px);
+  color: #374151;
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: all .18s ease;
+}
+.workflow-board .workflow-stage-control button[aria-pressed="true"] {
+  border-color: transparent;
+  background: #111827;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+}
+.workflow-board .workflow-panel[data-review="after"] .workflow-stage-control button[data-review-stage="after"][aria-pressed="true"] {
+  background: #059669;
+  color: #ffffff;
+}
+
+/* 3. 3レーン構造：ステップごとに背景・枠・バッジで明確に区切る */
+.workflow-board .workflow-lanes {
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.18fr) minmax(0, .9fr);
+  align-items: stretch;
+  gap: 24px;
+}
+.workflow-board .workflow-lane {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 18px;
+  border: 1px solid #dde2ea;
+  border-radius: 10px;
+  background: #f8f9fb;
+}
+.workflow-board .lane-analysis {
+  border-color: #6ee7b7;
+  border-top: 3px solid #059669;
+  background: #ecfdf5;
+}
+.workflow-board .lane-review {
+  border-color: #d6dce6;
+  border-top: 3px solid #111827;
+  background: #f8f9fb;
+}
+.workflow-board .workflow-lane + .workflow-lane::before {
+  top: 50%;
+  left: -21px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 800;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .06);
+}
+.workflow-board .workflow-lane-title {
+  min-height: 0;
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid rgba(17, 24, 39, .1);
+  color: #111827;
+  font-size: 15px;
+  font-weight: 800;
+  gap: 9px;
+}
+.workflow-board .workflow-lane-title > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.workflow-board .lane-analysis .workflow-lane-title > span {
+  background: #059669;
+}
+
+/* 4. レーン01：所内の資料カード（文字サイズ拡大・視認性アップ） */
+.workflow-board .workflow-evidence {
+  gap: 12px;
+}
+.workflow-board .evidence-card {
+  padding: 15px 16px;
+  border: 1px solid #d4dae3;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.workflow-board .evidence-card.is-referenced {
+  outline: 2.5px solid #059669;
+  outline-offset: 1px;
+  border-color: #059669;
+  background: #ecfdf5;
+  box-shadow: 0 10px 24px -12px rgba(4, 120, 87, .35);
+  transform: translateY(-2px);
+}
+.workflow-board .evidence-heading {
+  gap: 9px;
+  margin-bottom: 10px;
+}
+.workflow-board .evidence-number {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 800;
+}
+.workflow-board .evidence-heading strong {
+  color: #111827;
+  font-size: 14px;
+  font-weight: 800;
+}
+.workflow-board .evidence-body {
+  color: #374151;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.workflow-board .evidence-fields {
+  gap: 6px;
+}
+.workflow-board .evidence-fields > div {
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+}
+.workflow-board .evidence-fields dt {
+  color: #6b7280;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.workflow-board .evidence-fields dd {
+  color: #111827;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.workflow-board .evidence-locator {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eef0f4;
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* 5. レーン02：AIの照合テーブル＆根拠番号バッジ＆発見アラート */
+.workflow-board .workflow-table-scroll {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .03);
+}
+.workflow-board .workflow-table {
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.workflow-board .workflow-table th {
+  padding: 11px 12px;
+  border-bottom: 1.5px solid #d4dae3;
+  background: #f1f5f9;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.workflow-board .workflow-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #111827;
+  font-weight: 500;
+}
+.workflow-board .lane-analysis .workflow-table td:first-child {
+  min-width: 86px;
+  color: #374151;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.workflow-board .conflict-value {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 800;
+}
+.workflow-board .evidence-ref {
+  min-width: 26px;
+  min-height: 24px;
+  margin: 2px 3px 2px 0;
+  padding: 1px 6px;
+  border: 1px solid #6ee7b7;
+  border-radius: 5px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 11.5px;
+  font-weight: 800;
+  transition: all .15s ease;
+}
+.workflow-board .evidence-ref:hover,
+.workflow-board .evidence-ref.is-referenced {
+  border-color: #059669;
+  background: #059669;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+.workflow-board .workflow-finding {
+  margin-top: 14px;
+  padding: 15px 16px;
+  border: 1px solid #f59e0b;
+  border-left: 4px solid #d97706;
+  border-radius: 10px;
+  background: #fffbeb;
+}
+.workflow-board .workflow-finding > strong {
+  color: #92400e;
+  font-size: 14px;
+  font-weight: 800;
+}
+.workflow-board .workflow-finding p {
+  margin-top: 6px;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.workflow-board .reference-hint {
+  margin-top: 12px;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 6. レーン03：ひし形を廃止し、読みやすい「判断カード＋2分岐」へ刷新 */
+.workflow-board .review-question {
+  min-height: 0;
+  padding: 16px 18px;
+  border: 1.5px solid #111827;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: left;
+  display: grid;
+  gap: 5px;
+}
+.workflow-board .review-question::before {
+  position: static;
+  clip-path: none;
+  background: none;
+  color: #065f46;
+  font: 700 11px var(--mono);
+  letter-spacing: .08em;
+  content: "CHECK POINT / 担当者の判断";
+}
+.workflow-board .review-branch-lines {
+  height: 22px;
+}
+.workflow-board .review-branch-lines path {
+  stroke: #94a3b8;
+  stroke-width: 1.8;
+}
+.workflow-board .review-branches {
+  gap: 10px;
+}
+.workflow-board .review-path {
+  min-height: 82px;
+  padding: 13px 12px;
+  border: 1.5px solid #d4dae3;
+  border-radius: 10px;
+  background: #ffffff;
+  opacity: .55;
+  transition: all .22s ease;
+}
+.workflow-board .review-path > span {
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.workflow-board .review-path > strong {
+  color: #111827;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.workflow-board .workflow-panel[data-review="before"] .path-wait {
+  opacity: 1;
+  border-color: #d97706;
+  background: #fffbeb;
+  box-shadow: 0 6px 16px -10px rgba(217, 119, 6, .45);
+}
+.workflow-board .workflow-panel[data-review="before"] .path-wait > span { color: #b45309; }
+.workflow-board .workflow-panel[data-review="before"] .path-wait > strong { color: #78350f; }
+.workflow-board .workflow-panel[data-review="after"] .path-ready {
+  opacity: 1;
+  border-color: #059669;
+  background: #ecfdf5;
+  box-shadow: 0 6px 16px -10px rgba(4, 120, 87, .45);
+}
+.workflow-board .workflow-panel[data-review="after"] .path-ready > span { color: #065f46; }
+.workflow-board .workflow-panel[data-review="after"] .path-ready > strong { color: #065f46; }
+.workflow-board .review-instruction {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid #d4dae3;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+/* 7. 差し戻しループ：はっきり読める帯デザインに */
+.workflow-board .workflow-return {
+  min-height: 0;
+  margin: 20px 0;
+  padding: 12px 16px;
+  border: 1px dashed #d97706;
+  border-radius: 10px;
+  background: #fffbeb;
+}
+.workflow-board .workflow-return svg {
+  display: none;
+}
+.workflow-board .workflow-return > span {
+  max-width: none;
+  padding: 0;
+  background: transparent;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.65;
+}
+.workflow-board .workflow-return > span::before {
+  content: "↩ 差し戻し：";
+  color: #b45309;
+  font-weight: 800;
+}
+
+/* 8. 下部：最終反映イメージをはっきり区別 */
+.workflow-board .workflow-output {
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 24px;
+  padding: 24px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.workflow-board .workflow-panel[data-review="before"] .workflow-output {
+  border-color: #f59e0b;
+  background: #fffdf7;
+}
+.workflow-board .workflow-panel[data-review="after"] .workflow-output {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+.workflow-board .workflow-output-heading > span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 700;
+}
+.workflow-board .workflow-output-heading h4 {
+  margin: 8px 0 12px;
+  color: #111827;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.workflow-board .output-stage-label {
+  margin-top: 0;
+  font-size: 12.5px;
+}
+.workflow-board .status-pending {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 800;
+}
+.workflow-board .status-confirmed {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #059669;
+  color: #ffffff;
+  font-weight: 800;
+}
+.workflow-board .output-detail {
+  margin-top: 12px;
+  color: #374151;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.workflow-board .output-form > div > span { font-size: 13px; font-weight: 600; color: #374151; }
+.workflow-board .output-form strong { font-size: 17px; font-weight: 800; }
+.workflow-board .lineage-root > strong { font-size: 16px; font-weight: 800; color: #111827; }
+.workflow-board .lineage-root > span,
+.workflow-board .lineage-person > span { font-size: 12px; color: #374151; }
+.workflow-board .lineage-person > strong { font-size: 14px; font-weight: 800; }
+.workflow-board .lineage-branch-title { font-size: 12.5px; font-weight: 700; color: #374151; }
+.workflow-board .version-artifact > strong { font-size: 17px; font-weight: 800; }
+.workflow-board .version-artifact dt { font-size: 12.5px; font-weight: 600; }
+.workflow-board .version-artifact dd { font-size: 15px; font-weight: 700; }
+.workflow-board .version-artifact dd small { font-size: 12px; font-weight: 500; color: #6b7280; }
+.workflow-board .review-audit li > span { font-size: 11.5px; font-weight: 700; color: #065f46; }
+.workflow-board .review-audit li > strong { font-size: 13.5px; font-weight: 700; color: #111827; }
+
+@media (max-width: 1024px) {
+  .workflow-board .workflow-lanes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .workflow-board .workflow-lane + .workflow-lane::before {
+    top: -19px;
+    left: 50%;
+    transform: translateX(-50%) rotate(90deg);
+  }
+  .workflow-board .workflow-evidence {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .workflow-board .workflow-panel { padding: 20px 16px; }
+  .workflow-board .workflow-panel-header { align-items: flex-start; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; }
+  .workflow-board .workflow-evidence { grid-template-columns: minmax(0, 1fr); }
+  .workflow-board .workflow-output { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; }
+  .workflow-board .workflow-tabs > button { padding: 14px 12px; }
+  .workflow-board .workflow-tabs > button > strong { font-size: 14px; }
+}
+
+  </style>
+  <script src="workflows.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav" aria-label="メインナビゲーション">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">JurisLocal</span><span class="brand-by">by Alteor</span></a>
+      <div class="nav-links" id="nav-links">
+        <a href="#local-ai">ローカルAIの理由</a>
+        <a href="#demo">操作デモ</a>
+        <a href="#work">できること</a>
+        <a href="#approach">運用設計</a>
+        <a href="#usecases">業務例</a>
+        <a href="#deployment">導入の流れ</a>
+        <a href="#faq">よくある質問</a>
+        <a href="#consultation">お問い合わせ</a>
+      </div>
+      <div class="nav-right">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="メニューを開く">
+          <svg class="icon-open" width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3 6h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg class="icon-close" width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <a class="nav-action" href="demo/index.html" target="_blank" rel="noopener">デモを体験 <span class="arrow">↗</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="o-story" data-step="0" aria-label="所内で完結するローカルAIの仕組み">
+      <div class="o-sticky">
+        <div class="wrap o-stage">
+          <div class="o-panels">
+            <div class="o-panel" data-for="0">
+              <p class="o-badge"><i aria-hidden="true"></i><b>LOCAL AI</b>法律事務所のための所内完結型AI</p>
+              <h1><span>AIを、</span><span class="o-em">事務所の中に</span><span>閉じ込める。</span></h1>
+              <p class="o-lead">依頼者の資料を、外部のクラウドAIへ送らずに活用する。相談記録の整理から書面のたたき台作成、提出前の照合まで、所内専用サーバーの中で完結します。</p>
+              <div class="hero-actions">
+                <a class="button button-primary" href="demo/index.html" target="_blank" rel="noopener">サンプル画面で試す <span class="arrow">↗</span></a>
+                <a class="button button-quiet" href="#local-ai">クラウドAIとの違い <span class="arrow">↓</span></a>
+              </div>
+              <p class="o-scrollhint" aria-hidden="true"><i></i>スクロール、または右下のタブで仕組みを3段階で切替できます</p>
+            </div>
+            <div class="o-panel" data-for="1">
+              <span class="o-step-no">01 / ON-PREMISE CORE</span>
+              <h2>事務所の専用機で、<br><em>AIを稼働させる。</em></h2>
+              <p class="o-lead">生成AIの推論環境そのものを事務所の管理下に配置。普段扱うPDF・面談記録・銀行明細を外部サービスへ渡さず、そのまま所内で高速に処理します。</p>
+              <div class="o-step-actions">
+                <a class="o-link" href="demo/index.html" target="_blank" rel="noopener">サンプル画面で試す ↗</a>
+                <a class="o-skip" href="#local-ai">仕組みをスキップ ↓</a>
+              </div>
+            </div>
+            <div class="o-panel" data-for="2">
+              <span class="o-step-no">02 / ZERO EXTERNAL TX</span>
+              <h2>依頼者の資料を、<br><em>外へ一切送らない。</em></h2>
+              <p class="o-lead">入力した事件記録や個人情報が外部クラウドAIへ送信されることはありません。守秘義務を前提に、通信境界とデータ保管先を所内で厳密に統制します。</p>
+              <p class="o-fine">※ネットワーク構成やバックアップ・更新時の通信範囲は、導入時に事務所のルールに合わせて設計します。</p>
+              <div class="o-step-actions">
+                <a class="o-link" href="#local-ai">クラウドAIとの比較へ ↓</a>
+                <a class="o-skip" href="#deployment">導入の進め方へ ↓</a>
+              </div>
+            </div>
+            <div class="o-panel" data-for="3">
+              <span class="o-step-no">03 / HUMAN APPROVAL</span>
+              <h2>根拠の照合と承認は、<br><em>必ず人が行う。</em></h2>
+              <p class="o-lead">AIが担うのは資料の整理・初稿作成・食い違いの検出まで。すべての出力に元資料の参照番号を添え、法的判断と最終承認は弁護士・担当者が行います。</p>
+              <div class="o-step-actions">
+                <a class="button button-primary" href="demo/index.html" target="_blank" rel="noopener">操作デモを体験する <span class="arrow">↗</span></a>
+                <a class="button button-quiet" href="#usecases">業務ごとの構成例 <span class="arrow">↓</span></a>
+              </div>
+            </div>
+          </div>
+
+          <div class="o-visual">
+            <div class="vault-chassis">
+              <div class="vault-bar">
+                <span class="vault-id"><strong>ENCLAVE-01</strong> <span>/ 所内閉域アーキテクチャ</span></span>
+                <span class="vault-lock"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>事務所ネットワーク内</span>
+              </div>
+              <figure class="enclave" role="img" aria-label="事務所の閉域サーバー内で案件資料・所内AI・担当者の間だけをデータが循環し、外部AIへは送信されないハードウェア隔離図">
+                <canvas aria-hidden="true"></canvas>
+                <span class="ev-zone" aria-hidden="true">LOCAL ENCLAVE — SEALED</span>
+                <span class="ev-label ev-label--docs" style="left:16.5%;top:80%" aria-hidden="true">案件資料</span>
+                <span class="ev-label ev-label--core" style="left:41.5%;top:71%" aria-hidden="true">所内AIサーバー</span>
+                <span class="ev-label ev-label--desk" style="left:65.2%;top:64%" aria-hidden="true">人が確認・承認</span>
+                <span class="ev-label ev-label--ext" style="left:88.4%;top:34%" aria-hidden="true">外部クラウドAI</span>
+              </figure>
+              <div class="vault-telemetry" aria-live="polite">
+                <div class="vt-cell"><span class="vt-dot"></span><span class="vt-val" id="field-status-text">所内環境で処理</span></div>
+                <div class="vt-cell"><span class="vt-key">EXTERNAL TX</span><span class="vt-pill">0 KB</span></div>
+                <div class="vt-cell"><span class="vt-key">APPROVAL</span><span class="vt-val">担当者必須</span></div>
+              </div>
+            </div>
+            <ol class="o-rail" aria-label="説明の段階を切り替え">
+              <li class="is-active is-current"><button type="button" data-jump="0" aria-current="step"><small>00</small><span>全体概要</span></button></li>
+              <li><button type="button" data-jump="1"><small>01</small><span>所内稼働</span></button></li>
+              <li><button type="button" data-jump="2"><small>02</small><span>外部遮断</span></button></li>
+              <li><button type="button" data-jump="3"><small>03</small><span>人の承認</span></button></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec-strip" aria-label="基本仕様">
+      <div class="wrap spec-grid">
+        <div class="spec-item"><small>01 / BOUNDARY</small><strong>外部AIへの送信 0件</strong><span>推論・保管すべて所内完結</span></div>
+        <div class="spec-item"><small>02 / FORMATS</small><strong>PDF・Word・Excel対応</strong><span>既存書式・面談メモをそのまま活用</span></div>
+        <div class="spec-item"><small>03 / TRACEABILITY</small><strong>全出力に根拠番号を紐づけ</strong><span>元資料の該当箇所へ即座に戻る</span></div>
+        <div class="spec-item"><small>04 / GOVERNANCE</small><strong>人の確認・承認を必須化</strong><span>未確定項目は保留として明示</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="local-ai">
+      <div class="wrap">
+        <div class="risk-copy">
+          <div class="section-label">01 / COMPARISON</div>
+          <h2>クラウドAIに入力した資料、<br><em>どこで処理されていますか。</em></h2>
+          <p class="risk-intro">一般的なクラウド型AIは、入力した相談内容や添付ファイルを外部サーバーへ送信して処理します。データの保持期間や学習利用の有無は、サービスごとの規約や契約プランに左右されます。</p>
+        </div>
+        <div class="risk-cards">
+          <article class="risk-card is-warning">
+            <div class="risk-card-top"><span class="risk-card-label">一般的なクラウドAI</span><span class="risk-card-code">EXTERNAL ROUTE</span></div>
+            <h3>入力データが事務所の外へ送信される</h3>
+            <svg class="o-diagram" viewBox="0 0 500 300" role="img" aria-label="案件資料が外部クラウドAIへ送信される図">
+              <rect class="dg-wall-open" x="36" y="48" width="234" height="204" rx="14"/>
+              <text x="54" y="76" class="dg-dim">事務所</text>
+              <path class="dg-route-warn" d="M150 154 H386"/>
+              <g transform="translate(116 118)"><path class="dg-fill dg-line" d="M4 0h34l14 14v50a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z"/><path class="dg-line" d="M11 26h30M11 38h30M11 50h18" opacity=".5"/></g>
+              <path class="dg-cloud" d="M374 186h74a30 30 0 0 0 3-60 40 40 0 0 0-74-12 36 36 0 0 0-3 72Z"/>
+              <text x="412" y="220" text-anchor="middle">外部クラウドAI</text>
+              <circle class="dg-dot-warn" r="4.5"><animateMotion dur="2.6s" repeatCount="indefinite" path="M150 154 H386"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.82;1" dur="2.6s" repeatCount="indefinite"/></circle>
+              <circle class="dg-dot-warn" r="4.5"><animateMotion dur="2.6s" begin="-.87s" repeatCount="indefinite" path="M150 154 H386"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.82;1" dur="2.6s" begin="-.87s" repeatCount="indefinite"/></circle>
+              <circle class="dg-dot-warn" r="4.5"><animateMotion dur="2.6s" begin="-1.73s" repeatCount="indefinite" path="M150 154 H386"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.82;1" dur="2.6s" begin="-1.73s" repeatCount="indefinite"/></circle>
+            </svg>
+            <p>送信後の保管場所や削除時期、学習への利用条件をサービスごとに確認し続ける必要があり、案件資料の投入に制約が出やすくなります。</p>
+            <ul class="risk-points">
+              <li><span><strong>処理場所：</strong>外部事業者のクラウドサーバーへ送信</span></li>
+              <li><span><strong>管理条件：</strong>規約改定やプラン変更のたびに再確認が必要</span></li>
+              <li><span><strong>実務への影響：</strong>氏名・口座情報などのマスキング作業が発生</span></li>
+            </ul>
+          </article>
+          <article class="risk-card is-local">
+            <div class="risk-card-top"><span class="risk-card-label">JurisLocal（ローカルAI）</span><span class="risk-card-code">LOCAL ENCLAVE</span></div>
+            <h3>案件資料を、事務所内の環境だけで処理</h3>
+            <svg class="o-diagram" viewBox="0 0 500 300" role="img" aria-label="案件資料と所内AIが事務所の閉域内だけを循環する図">
+              <rect class="dg-wall-closed" x="34" y="46" width="432" height="208" rx="14"/>
+              <text x="54" y="76">事務所の環境内（閉域）</text>
+              <path class="dg-route-local" d="M174 138 C228 96 290 96 330 132 M330 174 C290 212 228 212 174 178"/>
+              <g transform="translate(116 118)"><path class="dg-fill dg-line" d="M4 0h34l14 14v50a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z"/><path class="dg-accent" d="M11 26h30M11 38h30M11 50h18"/></g>
+              <circle class="dg-ring" cx="354" cy="154" r="38"/>
+              <circle class="dg-core" cx="354" cy="154" r="16"/>
+              <text class="dg-core-text" x="354" y="158" text-anchor="middle">AI</text>
+              <text x="354" y="220" text-anchor="middle">所内AIサーバー</text>
+              <circle class="dg-dot-local" r="4.5"><animateMotion dur="2.4s" repeatCount="indefinite" path="M174 138 C228 96 290 96 330 132"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" repeatCount="indefinite"/></circle>
+              <circle class="dg-dot-local" r="4.5"><animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite" path="M330 174 C290 212 228 212 174 178"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="2.4s" begin="-1.2s" repeatCount="indefinite"/></circle>
+            </svg>
+            <p>事務所が管理するサーバーにAIモデルを配置するため、外部の生成AIへデータを送らずに資料整理や下書き作成を行えます。</p>
+            <ul class="risk-points">
+              <li><span><strong>処理場所：</strong>事務所が管理する専用サーバー内で完結</span></li>
+              <li><span><strong>管理条件：</strong>保管先・権限・ログを事務所のルールで統制</span></li>
+              <li><span><strong>実務への影響：</strong>原本PDFや明細をそのまま案件内で活用可能</span></li>
+            </ul>
+          </article>
+          <p class="risk-source">個人情報保護委員会は、生成AIサービスへ個人データを入力する際、利用目的に照らして必要な範囲か、学習利用の有無などを確認するよう注意喚起しています。<a href="https://www.ppc.go.jp/all_fad_index/fad2-3-3-q1/" target="_blank" rel="noopener noreferrer">個人情報保護委員会の案内を見る ↗</a><br>※実際の通信範囲・保管先は、所内ネットワークや連携設定を含めて導入時に確定します。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo-section wrap" id="demo">
+      <div class="demo-layout">
+        <div class="demo-copy">
+          <div class="section-label">02 / LIVE DEMO</div>
+          <h2>実際の操作画面を、<br>ブラウザで試せます。</h2>
+          <p>案件ごとの資料・期日・所内連絡を一元管理。普段の案件画面から、そのままAIによる整理や書類案の作成へつなげられます。</p>
+          <a class="button button-primary" href="demo/index.html" target="_blank" rel="noopener">操作デモを開く <span class="arrow">↗</span></a>
+          <div class="demo-hints">
+            <span><b>1</b>案件を選ぶ</span>
+            <span><b>2</b>資料と確認点を見る</span>
+            <span><b>3</b>書類案を作成する</span>
+          </div>
+          <p class="demo-note">※架空のサンプル案件データで動作します（登録不要・無料）</p>
+        </div>
+        <div class="demo-preview" id="screens">
+          <div class="poc-shell">
+            <div class="poc-topbar">
+              <span class="poc-title"><span class="poc-dots" aria-hidden="true"><i></i><i></i><i></i></span>JurisLocal 案件管理</span>
+              <span class="poc-addr">https://jurislocal.office.local（所内限定）</span>
+            </div>
+            <div id="poc-panel" role="tabpanel" aria-labelledby="tab-dashboard">
+              <a class="preview-link" href="demo/index.html" target="_blank" rel="noopener">
+                <img class="poc-image" id="poc-screen" src="screenshots/dashboard.png" alt="案件管理画面の例" width="2450" height="1832" loading="lazy">
+                <span class="preview-action">この画面を操作する ↗</span>
+              </a>
+            </div>
+          </div>
+          <div class="screen-tabs" role="tablist">
+            <button class="screen-tab" id="tab-dashboard" type="button" role="tab" aria-selected="true" aria-controls="poc-panel" data-src="screenshots/dashboard.png" data-alt="案件管理画面の例" data-caption="ダッシュボード：担当案件の進捗と直近の期日を一覧で確認できます。">ダッシュボード</button>
+            <button class="screen-tab" id="tab-calendar" type="button" role="tab" aria-selected="false" aria-controls="poc-panel" tabindex="-1" data-src="screenshots/calendar.png" data-alt="期限・カレンダー画面の例" data-caption="期限・カレンダー：提出期限と担当者をカレンダー形式でまとめて管理できます。">期限・カレンダー</button>
+            <button class="screen-tab" id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="poc-panel" tabindex="-1" data-src="screenshots/chat.png" data-alt="案件チャット画面の例" data-caption="案件チャット：弁護士・事務員間の確認事項を案件ごとに残せます。">案件チャット</button>
+            <p class="screen-caption" id="screen-caption"><strong>ダッシュボード：</strong>担当案件の進捗と直近の期日を一覧で確認できます。</p>
+          </div>
+          <p class="poc-notice">※表示している案件名・期日・金額はすべてサンプルデータです。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="work">
+      <div class="section-head">
+        <div class="section-label">03 / CAPABILITIES</div>
+        <div>
+          <h2>資料の整理から、<br>提出前の照合まで。</h2>
+          <p class="section-intro">大量の資料を読み込んで転記し、原資料と突き合わせる。時間のかかる下準備を、根拠をたどれる形で補助します。</p>
+        </div>
+      </div>
+      <div class="llm-live" data-llm-live>
+        <div class="llm-head">
+          <div class="llm-head-left">
+            <span class="llm-dot" aria-hidden="true"></span>
+            <strong>所内AI ライブ生成イメージ</strong>
+            <span class="llm-model">LOCAL MODEL / ON-PREMISE</span>
+          </div>
+          <div class="llm-head-right">
+            <span class="llm-metric"><span>外部送信</span><b>0 KB</b></span>
+            <span class="llm-metric" data-llm-speed>48 tok/s</span>
+            <button class="llm-replay" type="button" data-llm-replay aria-label="生成アニメーションを再生">再生成 ↻</button>
+          </div>
+        </div>
+        <div class="llm-prompts" role="tablist" aria-label="生成デモの業務を選択">
+          <button type="button" role="tab" aria-selected="true" data-llm-tab="0">01 面談記録の整理</button>
+          <button type="button" role="tab" aria-selected="false" data-llm-tab="1">02 報告書の初稿作成</button>
+          <button type="button" role="tab" aria-selected="false" data-llm-tab="2">03 金額・日付の照合</button>
+        </div>
+        <div class="llm-body">
+          <div class="llm-input-row">
+            <span class="llm-prompt-tag">PROMPT</span>
+            <p class="llm-prompt-text" data-llm-prompt>面談記録と添付明細から「確認済みの事実・推測・不足資料」を根拠番号付きで整理してください。</p>
+          </div>
+          <div class="llm-output" aria-live="polite">
+            <div class="llm-stream" data-llm-stream></div>
+          </div>
+          <div class="llm-foot">
+            <span class="llm-state" data-llm-state>所内サーバーで生成中...</span>
+            <span class="llm-tokens" data-llm-tokens>0 tok</span>
+          </div>
+        </div>
+      </div>
+      <div class="task-grid">
+        <article class="key-card">
+          <div class="task-illus-box"><img class="task-illustration" src="illustrations/organize.svg" alt="" width="300" height="210" loading="lazy"></div>
+          <div class="task-title"><div class="card-meta">01 / ORGANIZE</div><h3>事実・推測・不足を切り分ける</h3><p class="task-desc">面談メモや添付資料から、確認済みの事実と追加確認が必要な項目を分類します。</p></div>
+          <div class="task-example-shell"><span class="task-example-label"><span>出力イメージ / 3区分整理</span><span>SOURCE LINKED</span></span><div class="task-example sorting-example"><div class="sorting-group"><span>事実</span><strong>振込の記録あり</strong></div><div class="sorting-group"><span>推測</span><strong>返金の意向あり</strong></div><div class="sorting-group sorting-missing"><span>不足</span><strong>原本の確認が必要</strong></div></div></div>
+        </article>
+        <article class="key-card">
+          <div class="task-illus-box"><img class="task-illustration" src="illustrations/draft.svg" alt="" width="300" height="210" loading="lazy"></div>
+          <div class="task-title"><div class="card-meta">02 / DRAFTING</div><h3>事務所の書式で初稿をつくる</h3><p class="task-desc">整理した内容をもとに、報告書や申立書などのたたき台を素早く作成します。</p></div>
+          <div class="task-example-shell"><span class="task-example-label"><span>出力イメージ / 書式ドラフト</span><span>TEMPLATE READY</span></span><div class="task-example draft-example"><div class="draft-example-title">調査・確認報告書 <span>下書き</span></div><div class="draft-example-sections"><span>1. 相談内容</span><span>2. 確認できる事実</span><span>3. 今後の確認事項</span></div></div></div>
+        </article>
+        <article class="key-card">
+          <div class="task-illus-box"><img class="task-illustration" src="illustrations/verify.svg" alt="" width="300" height="210" loading="lazy"></div>
+          <div class="task-title"><div class="card-meta">03 / VERIFICATION</div><h3>金額や日付の食い違いを拾う</h3><p class="task-desc">書面案と銀行明細・契約書などを突き合わせ、不一致のある箇所を一覧で提示します。</p></div>
+          <div class="task-example-shell"><span class="task-example-label"><span>検出イメージ / 数値照合</span><span>MISMATCH ALERT</span></span><div class="task-example comparison-example"><div><span>書類案の記載</span><strong>300万円</strong></div><span class="comparison-sign">≠</span><div><span>銀行取引明細</span><strong>280万円</strong></div><p>金額の不一致を検出し、原資料の該当箇所を提示</p></div></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-band" id="approach">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-label">04 / GOVERNANCE</div>
+          <div><h2>下準備はAIに。<br>判断は、先生に。</h2><p class="section-intro">「どこにデータを置くか」「どう裏付けを取るか」まで含めて、事務所の決裁フローに沿った運用を組み立てます。</p></div>
+        </div>
+        <div class="principles">
+          <article class="principle"><svg class="principle-icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M7.5 7h.01M7.5 17h.01M11 7h5M11 17h5"/></svg><h3>所内サーバーで完結させる</h3><p>案件データもAIモデルも事務所の管理下に置き、外部のクラウドAIへ送信しない前提で設計します。</p></article>
+          <article class="principle"><svg class="principle-icon" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M9 12h6M9 15.5h3"/><circle cx="17" cy="17" r="3"/><path d="m19.2 19.2 1.7 1.7"/></svg><h3>必ず元資料の根拠に戻れる</h3><p>AIが出した項目や数値には参照元の資料番号を紐づけ、推測と事実が混ざらないようにします。</p></article>
+          <article class="principle"><svg class="principle-icon" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.25"/><path d="M3.75 19v-1.5a5.25 5.25 0 0 1 10.5 0V19zM15 12.5l2 2 3.5-4"/></svg><h3>人が確認してから確定する</h3><p>不一致や不足資料がある項目は自動で決めず、保留のまま残して担当者の確認・承認へ回します。</p></article>
+        </div>
+        <div class="flow">
+          <div class="flow-step"><div class="flow-step-head"><span class="num">STEP 01</span><svg class="flow-icon" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M9 12h6M9 15.5h6"/></svg></div><h3>資料を登録</h3><p>PDFや面談メモ、明細類を案件フォルダへ追加します。</p></div>
+          <div class="flow-step"><div class="flow-step-head"><span class="num">STEP 02</span><svg class="flow-icon" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM8 9h8M8 12h5M8 15h7"/><path d="m15 15 1.5 1.5L20 13"/></svg></div><h3>下書きと確認点を抽出</h3><p>所内AIが項目を整理し、食い違いや不足箇所を洗い出します。</p></div>
+          <div class="flow-step"><div class="flow-step-head"><span class="num">STEP 03</span><svg class="flow-icon" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M9 12h6"/><circle cx="16.5" cy="16.5" r="3"/><path d="m18.7 18.7 1.5 1.5"/></svg></div><h3>元資料と照合</h3><p>参照番号から原本にあたり、事実関係や抜け漏れを確かめます。</p></div>
+          <div class="flow-step"><div class="flow-step-head"><span class="num">STEP 04</span><svg class="flow-icon" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.25"/><path d="M3.75 19v-1.5a5.25 5.25 0 0 1 10.5 0V19zM15 12.5l2 2 3.5-4"/></svg></div><h3>担当者が確定・承認</h3><p>修正履歴と確認経緯を残したうえで、最終版を確定します。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="usecases">
+      <div class="section-head">
+        <div class="section-label">05 / WORKFLOWS</div>
+        <div><h2>資料の食い違いを、<br>見落とさない形に。</h2><p class="section-intro">債権者一覧の突き合わせや戸籍の整理など、民事・家事・倒産の実務に合わせて、AIの補助範囲と担当者の確認手順を設計します。</p></div>
+      </div>
+      <div class="workflow-frame">
+        <div class="workflow-frame-bar"><strong><i></i>JurisLocal 業務フロー構成例</strong><span>タブ・確認前後・番号バッジのクリックで、根拠資料と反映結果を操作できます</span></div>
+        <div class="workflow-board"><div class="workflow-tabs" role="tablist" aria-label="業務フローの例を選択"><button type="button" role="tab" id="workflow-tab-credit" aria-selected="true" aria-controls="workflow-credit" tabindex="0"><span>倒産・再生</span><strong>債権者一覧</strong></button><button type="button" role="tab" id="workflow-tab-form" aria-selected="false" aria-controls="workflow-form" tabindex="-1"><span>家事事件</span><strong>申立書の下書き</strong></button><button type="button" role="tab" id="workflow-tab-family" aria-selected="false" aria-controls="workflow-family" tabindex="-1"><span>相続・調停</span><strong>相続関係の整理</strong></button><button type="button" role="tab" id="workflow-tab-case" aria-selected="false" aria-controls="workflow-case" tabindex="-1"><span>民事・刑事</span><strong>書面の照合・承認</strong></button></div><section class="workflow-panel" id="workflow-credit" role="tabpanel" aria-labelledby="workflow-tab-credit" data-review="before" >
+      <header class="workflow-panel-header"><div><h3>同じ名義、違う金額。どの届出を一覧に残すか。</h3><p>届出書と添付資料を照合し、重複・訂正の可能性を人が確認する構成例</p></div><div class="workflow-stage-control"><span>確認の前後を見る</span><div role="group" aria-label="担当者による確認の前後"><button type="button" data-review-stage="before" aria-pressed="true">確認前</button><button type="button" data-review-stage="after" aria-pressed="false">確認後の例</button></div></div></header>
+      <div class="workflow-lanes">
+        <section class="workflow-lane lane-sources" aria-labelledby="lane-credit-sources"><h4 class="workflow-lane-title" id="lane-credit-sources"><span>01</span>所内の資料</h4><div class="workflow-evidence"><article class="evidence-card " id="evidence-credit-01"><div class="evidence-heading"><span class="evidence-number">01</span><strong>債権届出書 01</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>名義</dt><dd>A商事</dd></div><div><dt>届出額</dt><dd>120万円（元本100・利息20）</dd></div><div><dt>対象</dt><dd>INV-042</dd></div></dl></div><div class="evidence-locator">届出書 01 / 7月1日受付・1ページ</div></article><article class="evidence-card " id="evidence-credit-02"><div class="evidence-heading"><span class="evidence-number">02</span><strong>債権届出書 02</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>名義</dt><dd>株式会社A商事</dd></div><div><dt>届出額</dt><dd>100万円（元本100・利息0）</dd></div><div><dt>対象</dt><dd>INV-042</dd></div></dl></div><div class="evidence-locator">届出書 02 / 7月8日受付・1ページ</div></article><article class="evidence-card " id="evidence-credit-03"><div class="evidence-heading"><span class="evidence-number">03</span><strong>添付の請求書</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>発行者</dt><dd>株式会社A商事</dd></div><div><dt>金額</dt><dd>100万円</dd></div><div><dt>請求番号</dt><dd>INV-042</dd></div></dl></div><div class="evidence-locator">請求書 / 金額欄</div></article></div></section>
+        <section class="workflow-lane lane-analysis" aria-labelledby="lane-credit-analysis"><h4 class="workflow-lane-title" id="lane-credit-analysis"><span>02</span>AIが根拠を並べて整理</h4><div class="workflow-table-scroll"><table class="workflow-table "><thead><tr><th scope="col">照合する項目</th><th scope="col">資料にある記載</th></tr></thead><tbody><tr><td>債権者名</td><td>A商事 / 株式会社A商事 <button class="evidence-ref" type="button" data-reference="evidence-credit-01" aria-controls="evidence-credit-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-credit-02" aria-controls="evidence-credit-02" aria-label="根拠資料 02 を強調">02</button></td></tr><tr><td>届出額</td><td><span class="conflict-value">120万円 / 100万円</span> <button class="evidence-ref" type="button" data-reference="evidence-credit-01" aria-controls="evidence-credit-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-credit-02" aria-controls="evidence-credit-02" aria-label="根拠資料 02 を強調">02</button></td></tr><tr><td>請求の特定</td><td>3つの資料に INV-042 <button class="evidence-ref" type="button" data-reference="evidence-credit-01" aria-controls="evidence-credit-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-credit-02" aria-controls="evidence-credit-02" aria-label="根拠資料 02 を強調">02</button><button class="evidence-ref" type="button" data-reference="evidence-credit-03" aria-controls="evidence-credit-03" aria-label="根拠資料 03 を強調">03</button></td></tr><tr><td>差額の所在</td><td>元本は同額、利息欄に20万円の差 <button class="evidence-ref" type="button" data-reference="evidence-credit-01" aria-controls="evidence-credit-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-credit-02" aria-controls="evidence-credit-02" aria-label="根拠資料 02 を強調">02</button></td></tr></tbody></table></div><div class="workflow-finding"><strong>同じ債権者の候補に、20万円の差</strong><p>請求番号は共通、差額は利息欄。名義の表記だけでまとめず、訂正の有無と差の理由を原本で確認します。</p></div><p class="reference-hint">資料番号バッジ（01・02・03）をクリックすると、左の根拠資料がハイライトされます</p></section>
+        <section class="workflow-lane lane-review" aria-labelledby="lane-credit-review"><h4 class="workflow-lane-title" id="lane-credit-review"><span>03</span>担当者が判断・確認</h4><div class="review-question">同じ請求の訂正と確認できたか</div><div class="review-branch-lines" aria-hidden="true"><svg viewBox="0 0 100 32" preserveAspectRatio="none"><path d="M50 0V12M22 12H78M22 12V32M78 12V32"/></svg></div>
+    <div class="review-branches"><div class="review-path path-wait"><span>確認が足りない</span><strong>2件を残して照会</strong></div><div class="review-path path-ready"><span>根拠を確認できた</span><strong>訂正内容を反映</strong></div></div>
+    <div class="review-instruction"><span class="before-review">受付記録と届出書の原本を確認。訂正か別件かが分かるまで、2件を統合しません。</span><span class="after-review">この例では、担当者が利息計上の訂正と確認。元本と利息を分け、01の記載も履歴に残します。</span></div></section>
+      </div>
+      <div class="workflow-return"><svg viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true"><path d="M970 0V18H24V0M18 8l6-8 6 8"/></svg><span>訂正か別件かを判断できない場合は、届出書・受付記録の追加確認へ戻す</span></div>
+      <section class="workflow-output" aria-labelledby="output-title-credit"><div class="workflow-output-heading"><span>確認後の反映イメージ</span><h4 id="output-title-credit">債権者一覧表の転記案</h4><div class="output-stage-label"><span class="before-review"><span class="status-pending">確認前の状態</span></span><span class="after-review"><span class="status-confirmed">担当者が確認した後の例</span></span></div></div><div class="workflow-output-body"><div class="workflow-table-scroll"><table class="workflow-table "><thead><tr><th scope="col">債権者候補</th><th scope="col">元本・利息の転記案</th><th scope="col">確認状況</th><th scope="col">根拠</th></tr></thead><tbody><tr><td>株式会社A商事</td><td><span class="before-review">元本100万円 / 利息は要確認</span><span class="after-review">元本100万円 / 利息0円</span></td><td><span class="before-review"><span class="status-pending">訂正・別件を確認中</span></span><span class="after-review"><span class="status-confirmed">担当者が訂正届と確認</span></span></td><td><button class="evidence-ref" type="button" data-reference="evidence-credit-01" aria-controls="evidence-credit-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-credit-02" aria-controls="evidence-credit-02" aria-label="根拠資料 02 を強調">02</button><button class="evidence-ref" type="button" data-reference="evidence-credit-03" aria-controls="evidence-credit-03" aria-label="根拠資料 03 を強調">03</button></td></tr></tbody></table></div><p class="output-detail"><span class="before-review">未確定の行は保留のまま残し、どちらかの金額を自動で採用しません。</span><span class="after-review">訂正前の利息20万円 → 訂正後0円。採用理由と、訂正前後の届出を一緒に残します。</span></p></div></section>
+    </section><section class="workflow-panel" id="workflow-form" role="tabpanel" aria-labelledby="workflow-tab-form" data-review="before" hidden>
+      <header class="workflow-panel-header"><div><h3>28万円と31.5万円。違いは、手取りか支給総額か。</h3><p>資料の値と入力先の定義を照合し、不足資料を切り分ける構成例</p></div><div class="workflow-stage-control"><span>確認の前後を見る</span><div role="group" aria-label="担当者による確認の前後"><button type="button" data-review-stage="before" aria-pressed="true">確認前</button><button type="button" data-review-stage="after" aria-pressed="false">確認後の例</button></div></div></header>
+      <div class="workflow-lanes">
+        <section class="workflow-lane lane-sources" aria-labelledby="lane-form-sources"><h4 class="workflow-lane-title" id="lane-form-sources"><span>01</span>所内の資料</h4><div class="workflow-evidence"><article class="evidence-card " id="evidence-form-01"><div class="evidence-heading"><span class="evidence-number">01</span><strong>初回の面談メモ</strong></div><div class="evidence-body"><p>「毎月の手取りは <mark>28万円</mark>。住所は転居予定です」</p></div><div class="evidence-locator">面談記録 / 収入・住所の聞き取り</div></article><article class="evidence-card " id="evidence-form-02"><div class="evidence-heading"><span class="evidence-number">02</span><strong>直近の給与明細</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>支給総額</dt><dd>31.5万円</dd></div><div><dt>差引支給額</dt><dd>28万円</dd></div><div><dt>対象月</dt><dd>6月</dd></div></dl></div><div class="evidence-locator">給与明細 / 支給・控除欄</div></article><article class="evidence-card " id="evidence-form-03"><div class="evidence-heading"><span class="evidence-number">03</span><strong>事務所で使う書式</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>収入欄</dt><dd>支給総額を月額で記入</dd></div><div><dt>対象期間</dt><dd>直近1か月</dd></div><div><dt>住所欄</dt><dd>確認資料と照合</dd></div></dl></div><div class="evidence-locator">入力先の書式 / 項目定義</div></article></div></section>
+        <section class="workflow-lane lane-analysis" aria-labelledby="lane-form-analysis"><h4 class="workflow-lane-title" id="lane-form-analysis"><span>02</span>AIが根拠を並べて整理</h4><div class="workflow-table-scroll"><table class="workflow-table "><thead><tr><th scope="col">項目</th><th scope="col">整理する内容</th></tr></thead><tbody><tr><td>収入の基準</td><td>28万円＝手取り、31.5万円＝支給総額 <button class="evidence-ref" type="button" data-reference="evidence-form-01" aria-controls="evidence-form-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-form-02" aria-controls="evidence-form-02" aria-label="根拠資料 02 を強調">02</button></td></tr><tr><td>転記先の定義</td><td>この書式では、直近月の支給総額 <button class="evidence-ref" type="button" data-reference="evidence-form-03" aria-controls="evidence-form-03" aria-label="根拠資料 03 を強調">03</button></td></tr><tr><td>住所</td><td><span class="conflict-value">転居後の住所が資料にない</span> <button class="evidence-ref" type="button" data-reference="evidence-form-01" aria-controls="evidence-form-01" aria-label="根拠資料 01 を強調">01</button></td></tr></tbody></table></div><div class="workflow-finding"><strong>金額の大小ではなく、記入欄の定義で照合</strong><p>同じ「収入」でも、手取り・支給総額・対象月が異なればそのまま転記できません。</p></div><p class="reference-hint">資料番号バッジ（01・02・03）をクリックすると、左の根拠資料がハイライトされます</p></section>
+        <section class="workflow-lane lane-review" aria-labelledby="lane-form-review"><h4 class="workflow-lane-title" id="lane-form-review"><span>03</span>担当者が判断・確認</h4><div class="review-question">書式の定義と対象期間が合うか</div><div class="review-branch-lines" aria-hidden="true"><svg viewBox="0 0 100 32" preserveAspectRatio="none"><path d="M50 0V12M22 12H78M22 12V32M78 12V32"/></svg></div>
+    <div class="review-branches"><div class="review-path path-wait"><span>確認が足りない</span><strong>不足資料を依頼</strong></div><div class="review-path path-ready"><span>根拠を確認できた</span><strong>確認できた欄を反映</strong></div></div>
+    <div class="review-instruction"><span class="before-review">給与明細の対象月と収入欄の定義を確認。転居後の住所は追加資料を依頼します。</span><span class="after-review">この例では、6月の支給総額31.5万円を採用。住所は資料が揃うまで確認待ちのままにします。</span></div></section>
+      </div>
+      <div class="workflow-return"><svg viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true"><path d="M970 0V18H24V0M18 8l6-8 6 8"/></svg><span>基準・対象期間・住所が確認できない欄は、資料の追加依頼へ戻す</span></div>
+      <section class="workflow-output" aria-labelledby="output-title-form"><div class="workflow-output-heading"><span>確認後の反映イメージ</span><h4 id="output-title-form">既存書式への入力案</h4><div class="output-stage-label"><span class="before-review"><span class="status-pending">確認前の状態</span></span><span class="after-review"><span class="status-confirmed">担当者が確認した後の例</span></span></div></div><div class="workflow-output-body"><div class="output-form"><div><span>給与収入 / 支給総額・月額</span><strong><span class="before-review">確認待ち</span><span class="after-review">315,000円</span></strong><small><button class="evidence-ref" type="button" data-reference="evidence-form-02" aria-controls="evidence-form-02" aria-label="根拠資料 02 を強調">02</button><button class="evidence-ref" type="button" data-reference="evidence-form-03" aria-controls="evidence-form-03" aria-label="根拠資料 03 を強調">03</button></small></div><div><span>現住所</span><strong class="unfilled-value">転居後の資料を確認</strong><small class="status-pending">未確定</small></div></div><p class="output-detail"><span class="before-review">数字を拾うだけでなく、手取り・総額・対象月を区別します。</span><span class="after-review">確認できた収入だけを反映し、住所の空欄を推測で埋めません。</span></p></div></section>
+    </section><section class="workflow-panel" id="workflow-family" role="tabpanel" aria-labelledby="workflow-tab-family" data-review="before" hidden>
+      <header class="workflow-panel-header"><div><h3>前婚の記載が見つかったら、関係図の枝を増やす。</h3><p>複数の戸籍をつなぎ、確認できた関係と未取得の資料を分ける構成例</p></div><div class="workflow-stage-control"><span>確認の前後を見る</span><div role="group" aria-label="担当者による確認の前後"><button type="button" data-review-stage="before" aria-pressed="true">確認前</button><button type="button" data-review-stage="after" aria-pressed="false">確認後の例</button></div></div></header>
+      <div class="workflow-lanes">
+        <section class="workflow-lane lane-sources" aria-labelledby="lane-family-sources"><h4 class="workflow-lane-title" id="lane-family-sources"><span>01</span>所内の資料</h4><div class="workflow-evidence"><article class="evidence-card " id="evidence-family-01"><div class="evidence-heading"><span class="evidence-number">01</span><strong>戸籍 A</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>人物</dt><dd>山田 一郎 / 1948年4月12日生</dd></div><div><dt>配偶者</dt><dd>山田 春子</dd></div><div><dt>子の記載</dt><dd>太郎・花子</dd></div></dl></div><div class="evidence-locator">戸籍 A / 身分事項・子の記載</div></article><article class="evidence-card " id="evidence-family-02"><div class="evidence-heading"><span class="evidence-number">02</span><strong>以前の戸籍 B</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>人物</dt><dd>山田 一郎 / 1948年4月12日生</dd></div><div><dt>前婚の記載</dt><dd>あり</dd></div><div><dt>子の記載</dt><dd>山田 二郎</dd></div></dl></div><div class="evidence-locator">戸籍 B / 前婚に関する記載</div></article><article class="evidence-card " id="evidence-family-03"><div class="evidence-heading"><span class="evidence-number">03</span><strong>二郎の続きの戸籍</strong></div><div class="evidence-body"><div class="before-review"><p class="missing-document">未取得</p><p>その後の身分事項と子の記載は、まだ確認できません。</p></div><div class="after-review"><dl class="evidence-fields"><div><dt>取得後の例</dt><dd>人物の同一性を確認</dd></div><div><dt>子の記載</dt><dd>山田 美咲</dd></div></dl></div></div><div class="evidence-locator">追加取得する戸籍 C</div></article></div></section>
+        <section class="workflow-lane lane-analysis" aria-labelledby="lane-family-analysis"><h4 class="workflow-lane-title" id="lane-family-analysis"><span>02</span>AIが根拠を並べて整理</h4><div class="workflow-table-scroll"><table class="workflow-table "><thead><tr><th scope="col">照合する項目</th><th scope="col">関係図に反映する内容</th></tr></thead><tbody><tr><td>人物の同一性</td><td>氏名・生年月日（1948年4月12日）が一致 <button class="evidence-ref" type="button" data-reference="evidence-family-01" aria-controls="evidence-family-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-family-02" aria-controls="evidence-family-02" aria-label="根拠資料 02 を強調">02</button></td></tr><tr><td>前婚の記載</td><td>太郎・花子とは別に、二郎の記載 <button class="evidence-ref" type="button" data-reference="evidence-family-02" aria-controls="evidence-family-02" aria-label="根拠資料 02 を強調">02</button></td></tr><tr><td>収集の不足</td><td><span class="conflict-value">二郎の続きの戸籍が未取得</span> <button class="evidence-ref" type="button" data-reference="evidence-family-03" aria-controls="evidence-family-03" aria-label="根拠資料 03 を強調">03</button></td></tr></tbody></table></div><div class="workflow-finding"><strong>未取得の戸籍を、関係図の上に残す</strong><p>手元の戸籍だけで図を閉じず、前婚の記載と追加取得が必要な戸籍を未確認の枝として残します。</p></div><p class="reference-hint">資料番号バッジ（01・02・03）をクリックすると、左の根拠資料がハイライトされます</p></section>
+        <section class="workflow-lane lane-review" aria-labelledby="lane-family-review"><h4 class="workflow-lane-title" id="lane-family-review"><span>03</span>担当者が判断・確認</h4><div class="review-question">関係をたどる戸籍が揃ったか</div><div class="review-branch-lines" aria-hidden="true"><svg viewBox="0 0 100 32" preserveAspectRatio="none"><path d="M50 0V12M22 12H78M22 12V32M78 12V32"/></svg></div>
+    <div class="review-branches"><div class="review-path path-wait"><span>確認が足りない</span><strong>未収集の枝を残す</strong></div><div class="review-path path-ready"><span>根拠を確認できた</span><strong>根拠付きで図を更新</strong></div></div>
+    <div class="review-instruction"><span class="before-review">二郎の続きの戸籍を取得し、同一人物か、続柄に追加・変更がないかを確認します。</span><span class="after-review">この例では、戸籍Cから美咲の記載を確認。関係図を更新してから、担当者が相続関係を検討します。</span></div></section>
+      </div>
+      <div class="workflow-return"><svg viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true"><path d="M970 0V18H24V0M18 8l6-8 6 8"/></svg><span>未取得の戸籍を図の上に残し、追加取得 → 同一性・続柄の確認を続ける</span></div>
+      <section class="workflow-output" aria-labelledby="output-title-family"><div class="workflow-output-heading"><span>確認後の反映イメージ</span><h4 id="output-title-family">根拠と未確認箇所を残した関係図</h4><div class="output-stage-label"><span class="before-review"><span class="status-pending">確認前の状態</span></span><span class="after-review"><span class="status-confirmed">担当者が確認した後の例</span></span></div></div><div class="workflow-output-body"><div class="lineage-graph"><div class="lineage-root"><strong>山田 一郎</strong><span>複数の戸籍で同一人物を照合 <button class="evidence-ref" type="button" data-reference="evidence-family-01" aria-controls="evidence-family-01" aria-label="根拠資料 01 を強調">01</button><button class="evidence-ref" type="button" data-reference="evidence-family-02" aria-controls="evidence-family-02" aria-label="根拠資料 02 を強調">02</button></span></div><div class="lineage-branches"><div class="lineage-branch"><div class="lineage-branch-title">前婚の記載 <button class="evidence-ref" type="button" data-reference="evidence-family-02" aria-controls="evidence-family-02" aria-label="根拠資料 02 を強調">02</button></div><div class="lineage-person"><strong>山田 二郎</strong><span>子としての記載</span></div><div class="lineage-person lineage-descendant"><span class="before-review"><strong class="unfilled-value">続きの戸籍が未確認</strong><span>資料の収集をここから続ける</span></span><span class="after-review"><strong>山田 美咲</strong><span>戸籍Cで子の記載を確認 <button class="evidence-ref" type="button" data-reference="evidence-family-03" aria-controls="evidence-family-03" aria-label="根拠資料 03 を強調">03</button></span></span></div></div><div class="lineage-branch"><div class="lineage-branch-title">春子との関係 <button class="evidence-ref" type="button" data-reference="evidence-family-01" aria-controls="evidence-family-01" aria-label="根拠資料 01 を強調">01</button></div><div class="lineage-siblings"><div class="lineage-person"><strong>山田 太郎</strong><span>子としての記載</span></div><div class="lineage-person"><strong>山田 花子</strong><span>子としての記載</span></div></div></div></div></div><p class="output-detail">関係図は記載を整理した下書きです。相続人の範囲や法的な評価は、担当者が確認して確定します。</p></div></section>
+    </section><section class="workflow-panel" id="workflow-case" role="tabpanel" aria-labelledby="workflow-tab-case" data-review="before" hidden>
+      <header class="workflow-panel-header"><div><h3>300万円と280万円。どちらも根拠を確かめてから直す。</h3><p>デモ環境と同じ金額・期限の不一致を使い、差戻しから承認までを示す例</p></div><div class="workflow-stage-control"><span>確認の前後を見る</span><div role="group" aria-label="担当者による確認の前後"><button type="button" data-review-stage="before" aria-pressed="true">確認前</button><button type="button" data-review-stage="after" aria-pressed="false">確認後の例</button></div></div></header>
+      <div class="workflow-lanes">
+        <section class="workflow-lane lane-sources" aria-labelledby="lane-case-sources"><h4 class="workflow-lane-title" id="lane-case-sources"><span>01</span>所内の資料</h4><div class="workflow-evidence"><article class="evidence-card " id="evidence-case-01"><div class="evidence-heading"><span class="evidence-number">01</span><strong>提出書面案</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>支払額</dt><dd>3,000,000円</dd></div><div><dt>返金期限</dt><dd>7月20日</dd></div></dl></div><div class="evidence-locator">サンプル資料 / 事実関係</div></article><article class="evidence-card " id="evidence-case-02"><div class="evidence-heading"><span class="evidence-number">02</span><strong>銀行明細の確認用抜粋</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>振込額</dt><dd>2,800,000円</dd></div><div><dt>原本照合</dt><dd>未実施</dd></div></dl></div><div class="evidence-locator">サンプル資料 / 取引明細</div></article><article class="evidence-card " id="evidence-case-03"><div class="evidence-heading"><span class="evidence-number">03</span><strong>初回面談記録</strong></div><div class="evidence-body"><dl class="evidence-fields"><div><dt>返金期限</dt><dd>7月31日との認識</dd></div><div><dt>次の対応</dt><dd>振込原本・連絡履歴を確認</dd></div></dl></div><div class="evidence-locator">サンプル資料 / 面談内容</div></article></div></section>
+        <section class="workflow-lane lane-analysis" aria-labelledby="lane-case-analysis"><h4 class="workflow-lane-title" id="lane-case-analysis"><span>02</span>AIが根拠を並べて整理</h4><div class="workflow-table-scroll"><table class="workflow-table "><thead><tr><th scope="col">確認する項目</th><th scope="col">書面案</th><th scope="col">照合する資料</th></tr></thead><tbody><tr><td>支払額</td><td>300万円 <button class="evidence-ref" type="button" data-reference="evidence-case-01" aria-controls="evidence-case-01" aria-label="根拠資料 01 を強調">01</button></td><td><span class="conflict-value">280万円</span> <button class="evidence-ref" type="button" data-reference="evidence-case-02" aria-controls="evidence-case-02" aria-label="根拠資料 02 を強調">02</button></td></tr><tr><td>返金期限</td><td>7月20日 <button class="evidence-ref" type="button" data-reference="evidence-case-01" aria-controls="evidence-case-01" aria-label="根拠資料 01 を強調">01</button></td><td><span class="conflict-value">7月31日</span> <button class="evidence-ref" type="button" data-reference="evidence-case-03" aria-controls="evidence-case-03" aria-label="根拠資料 03 を強調">03</button></td></tr></tbody></table></div><div class="workflow-finding"><strong>2つの不一致候補を検出（いずれも未確定）</strong><p>280万円の抜粋も、7月31日という認識も、そのまま正解とは扱いません。振込原本と合意内容の根拠を確認します。</p></div><p class="reference-hint">資料番号バッジ（01・02・03）をクリックすると、左の根拠資料がハイライトされます</p></section>
+        <section class="workflow-lane lane-review" aria-labelledby="lane-case-review"><h4 class="workflow-lane-title" id="lane-case-review"><span>03</span>担当者が判断・確認</h4><div class="review-question">原本と合意内容で確かめたか</div><div class="review-branch-lines" aria-hidden="true"><svg viewBox="0 0 100 32" preserveAspectRatio="none"><path d="M50 0V12M22 12H78M22 12V32M78 12V32"/></svg></div>
+    <div class="review-branches"><div class="review-path path-wait"><span>確認が足りない</span><strong>担当者へ差戻し</strong></div><div class="review-path path-ready"><span>根拠を確認できた</span><strong>修正・再確認・承認</strong></div></div>
+    <div class="review-instruction"><span class="before-review">確認担当が原本・連絡履歴を依頼。未確定の金額や期限は、書面の確認事項として残します。</span><span class="after-review">確認後の例では、原本と連絡履歴に沿って修正。確認責任者が書類案を承認します。</span></div></section>
+      </div>
+      <div class="workflow-return"><svg viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true"><path d="M970 0V18H24V0M18 8l6-8 6 8"/></svg><span>根拠が足りなければ、担当者への依頼・期限の設定・資料の追加確認へ戻す</span></div>
+      <section class="workflow-output" aria-labelledby="output-title-case"><div class="workflow-output-heading"><span>確認後の反映イメージ</span><h4 id="output-title-case">書類の版と、人が確認した経緯</h4><div class="output-stage-label"><span class="before-review"><span class="status-pending">確認前の状態</span></span><span class="after-review"><span class="status-confirmed">担当者が確認した後の例</span></span></div></div><div class="workflow-output-body"><div class="case-review-result"><div class="version-artifact"><span><span class="before-review">書類案 v1 / 確認待ち</span><span class="after-review">書類案 v2 / 確認後の例</span></span><strong>調査・確認報告書</strong><dl><div><dt>支払額</dt><dd><span class="before-review">300万円 <small>原本確認が必要</small></span><span class="after-review">280万円 <small>原本で確認した例</small></span></dd></div><div><dt>返金期限</dt><dd><span class="before-review">7月20日 <small>合意内容の確認が必要</small></span><span class="after-review">7月31日 <small>連絡履歴で確認した例</small></span></dd></div></dl></div><ol class="review-audit"><li><span>事務担当</span><strong>原本と連絡履歴を収集</strong></li><li><span>作成担当</span><strong>書類案を修正・保存</strong></li><li><span>確認責任者</span><strong>根拠を見て再確認・承認</strong></li></ol></div><p class="output-detail">不一致の検出は操作デモと同じサンプルです。確認後の値・履歴は、流れを説明する例です。</p></div></section>
+    </section></div>
+      </div>
+      <div class="workflow-footnote"><p>※氏名・金額・資料はすべて説明用の例です。実際の処理は事務所の書式・確認手順に合わせて構築します。</p><a href="demo/index.html" target="_blank" rel="noopener">書面の照合をデモで試す ↗</a></div>
+    </section>
+
+    <section class="deployment section-band" id="deployment">
+      <div class="wrap deployment-layout">
+        <div>
+          <div class="eyebrow">06 / DEPLOYMENT</div>
+          <h2>まずは1つの業務から、<br>無理なく導入。</h2>
+          <p class="deployment-copy">いきなり事務所全体の業務を切り替える必要はありません。扱う資料の形式や所内のセキュリティルールを整理したうえで、<strong>負担の大きい業務から段階的に導入</strong>します。</p>
+          <ul class="spec-chips"><li>所内LAN完結・外部AI遮断</li><li>案件・役割ごとの閲覧権限</li><li>修正・承認の操作履歴を保存</li><li>既存Word・Excel書式に対応</li></ul>
+        </div>
+        <div class="deployment-steps">
+          <div class="deployment-head">導入までの流れ</div>
+          <div class="deployment-step"><div class="deployment-step-label">01</div><div><h3>対象業務と資料の整理</h3><p>優先して効率化したい業務、普段使っているWord・Excelの書式、資料の形式を確認します。</p></div></div>
+          <div class="deployment-step"><div class="deployment-step-label">02</div><div><h3>所内サーバー・権限の設計</h3><p>使用するAIモデル、アクセス権限、通信の遮断範囲、バックアップの保管先を決定します。</p></div></div>
+          <div class="deployment-step"><div class="deployment-step-label">03</div><div><h3>試験運用と本格スタート</h3><p>実際の確認手順に合わせて環境を構築し、操作に慣れていただきながら運用を広げます。</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="faq">
+      <div class="faq-grid">
+        <div><div class="section-label">07 / FAQ</div><h2>導入前にいただく、<br>よくあるご質問。</h2></div>
+        <div class="faq-list">
+          <details class="faq"><summary>一般的なクラウドAIとは何が違いますか？</summary><p class="faq-answer">クラウドAIはサービス提供者側の外部サーバーへデータを送って処理します。ローカルAIは事務所が管理するサーバー内で処理するため、入力した案件資料を外部AIへ送信せずに利用できます。</p></details>
+          <details class="faq"><summary>依頼者の情報を本当に外部へ送らずに使えますか？</summary><p class="faq-answer">はい。案件資料の読み込みや生成処理を外部AIへ送らない構成で設計します。なお、システム更新や認証・バックアップに伴う通信の有無と保管先については、導入前の設計時にすべて明示します。</p></details>
+          <details class="faq"><summary>AIが作成した書類を、そのまま提出できますか？</summary><p class="faq-answer">いいえ。AIが出力するのはあくまで下書きや照合メモです。<strong>元資料との突き合わせ、法的判断、提出の最終承認は必ず弁護士・担当者が行います。</strong></p></details>
+          <details class="faq"><summary>現在使っているExcelやWordの書式はそのまま使えますか？</summary><p class="faq-answer">既存のひな形や入力ルールを確認し、事務所の書式に合わせた出力・転記ができるよう調整をご提案します。</p></details>
+          <details class="faq"><summary>導入費用や必要なサーバー環境はどう決まりますか？</summary><p class="faq-answer">対象とする業務範囲、同時利用人数、既存の所内インフラを確認したうえで、ハードウェア要件とあわせてお見積りします。</p></details>
+          <details class="faq"><summary>どの業務から相談するのがよいですか？</summary><p class="faq-answer">面談記録の整理、報告書・申立書の初稿作成、債権者一覧や金額・日付の提出前照合など、確認作業の負担が大きい業務からご相談いただくケースが多くあります。</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="consult wrap" id="consultation">
+      <div class="consult-panel">
+        <div class="consult-copy">
+          <div class="eyebrow">CONTACT &amp; CONSULTATION</div>
+          <h2><span class="nb">まずは、事務所の運用に合う</span><span class="nb">構成をご相談ください。</span></h2>
+          <p class="consult-lead">対象業務や情報管理ルールに合わせて、所内ローカルAIの構成・サーバー要件・概算費用をご案内します。フォームよりお気軽にお問い合わせください。</p>
+          <ul class="consult-points">
+            <li>対象業務の適合診断（倒産・家事・民事など）</li>
+            <li>所内サーバー構成・概算費用の目安</li>
+            <li>権限・セキュリティ・外部遮断設計</li>
+          </ul>
+          <div class="consult-assurance">
+            <div class="consult-assurance-item"><i aria-hidden="true"></i><span><strong>1〜2営業日以内</strong>に担当者よりご連絡いたします。</span></div>
+            <div class="consult-assurance-item"><i aria-hidden="true"></i><span>依頼者名・事件番号など、個別の機密情報はご記入不要です。</span></div>
+          </div>
+          <div class="consult-demo-row">
+            <span class="consult-demo-label">導入相談の前に、ブラウザ上で操作感を確認したい方へ</span>
+            <a class="button button-primary" href="demo/index.html" target="_blank" rel="noopener">操作デモを試す <span class="arrow">↗</span></a>
+          </div>
+        </div>
+
+        <div class="consult-form-shell" id="consult-form-shell">
+          <div class="consult-form-bar">
+            <span class="consult-form-bar-title"><span class="consult-form-dot" aria-hidden="true"></span>お問い合わせフォーム</span>
+            <div class="consult-form-bar-right">
+              <span class="consult-form-badge">Google Forms</span>
+              <a class="consult-form-ext" id="google-form-ext-link" href="#" target="_blank" rel="noopener noreferrer" hidden>別タブで開く ↗</a>
+            </div>
+          </div>
+
+          <div class="consult-iframe-wrap" id="google-form-wrap" hidden>
+            <div class="consult-iframe-loading" aria-hidden="true">
+              <span class="consult-spinner"></span>
+              <span>Googleフォームを読み込んでいます…</span>
+            </div>
+            <iframe
+              class="consult-form-iframe"
+              id="google-form-iframe"
+              title="JurisLocal お問い合わせフォーム"
+              loading="lazy"
+              frameborder="0"
+              marginheight="0"
+              marginwidth="0"
+            >読み込んでいます…</iframe>
+          </div>
+
+          <div class="consult-form-placeholder" id="google-form-placeholder">
+            <div class="consult-setup-banner">
+              <strong>Googleフォーム URL 設定前プレビュー</strong>
+              <p>HTML先頭の <code>JURISLOCAL_FORM_CONFIG.formUrl</code> に GoogleフォームのURLを貼り付けるだけで、この枠内にフォームが自動で埋め込まれます。</p>
+            </div>
+            <div class="consult-preview-fields" aria-hidden="true">
+              <div class="consult-preview-row">
+                <div class="consult-preview-field">
+                  <span>法律事務所名 <em>必須</em></span>
+                  <div class="consult-preview-box">例：〇〇法律事務所</div>
+                </div>
+                <div class="consult-preview-field">
+                  <span>ご担当者名 <em>必須</em></span>
+                  <div class="consult-preview-box">例：山田 太郎</div>
+                </div>
+              </div>
+              <div class="consult-preview-row">
+                <div class="consult-preview-field">
+                  <span>メールアドレス <em>必須</em></span>
+                  <div class="consult-preview-box">example@law-office.jp</div>
+                </div>
+                <div class="consult-preview-field">
+                  <span>事務所の人数規模（目安）</span>
+                  <div class="consult-preview-box">1〜5名 / 6〜15名 / 16〜30名 / 31名以上</div>
+                </div>
+              </div>
+              <div class="consult-preview-field">
+                <span>ご関心のある業務（複数選択）</span>
+                <div class="consult-preview-chips">
+                  <b>債権者一覧の照合</b>
+                  <b>面談整理・初稿作成</b>
+                  <b>戸籍・相続関係の整理</b>
+                  <b>提出前の数値・日付照合</b>
+                </div>
+              </div>
+              <div class="consult-preview-field">
+                <span>ご相談内容・確認したい点</span>
+                <div class="consult-preview-box is-tall">所内サーバー要件、導入費用感、デモの個別説明希望など</div>
+              </div>
+            </div>
+            <div class="consult-preview-footer">
+              <span>URL設定後、Googleフォーム本体へ自動切替</span>
+              <span class="consult-preview-submit">送信する</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"></span><span>JurisLocal</span><span class="brand-by">by Alteor</span></a>
+      <span>法律事務所向け ローカルAI案件ワークスペース</span>
+      <span>© 2026 Alteor</span>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const toggle = document.querySelector(".menu-toggle"), links = document.querySelector(".nav-links");
+      const setMenu = open => { toggle.setAttribute("aria-expanded", String(open)); links.classList.toggle("is-open", open); };
+      toggle.addEventListener("click", e => { e.stopPropagation(); setMenu(toggle.getAttribute("aria-expanded") !== "true"); });
+      links.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
+      document.addEventListener("click", e => { if (links.classList.contains("is-open") && !links.contains(e.target) && !toggle.contains(e.target)) setMenu(false); });
+      document.addEventListener("keydown", e => { if (e.key === "Escape" && links.classList.contains("is-open")) { setMenu(false); toggle.focus(); } });
+
+      const navAnchors = [...links.querySelectorAll('a[href^="#"]')];
+      const sections = navAnchors.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      if ('IntersectionObserver' in window && sections.length) {
+        const navIO = new IntersectionObserver(entries => entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          const id = '#' + entry.target.id;
+          navAnchors.forEach(a => a.classList.toggle('is-active', a.getAttribute('href') === id));
+        }), { rootMargin: '-25% 0px -60% 0px' });
+        sections.forEach(sec => navIO.observe(sec));
+      }
+
+      const screenTabs = [...document.querySelectorAll(".screen-tab")], pocScreen = document.querySelector("#poc-screen"), screenCaption = document.querySelector("#screen-caption"), pocPanel = document.querySelector("#poc-panel");
+      function selectScreen(tab, focus = false) {
+        screenTabs.forEach(item => { const s = item === tab; item.setAttribute("aria-selected", String(s)); item.tabIndex = s ? 0 : -1; });
+        if (pocScreen.getAttribute("src") !== tab.dataset.src) {
+          pocScreen.classList.add("is-switching");
+          pocScreen.onload = () => pocScreen.classList.remove("is-switching");
+          pocScreen.src = tab.dataset.src;
+          setTimeout(() => pocScreen.classList.remove("is-switching"), 240);
+        }
+        pocScreen.alt = tab.dataset.alt; pocPanel.setAttribute("aria-labelledby", tab.id);
+        const [label, ...rest] = tab.dataset.caption.split("：");
+        const strong = document.createElement("strong"); strong.textContent = label + "：";
+        screenCaption.replaceChildren(strong, document.createTextNode(rest.join("：")));
+        if (focus) tab.focus();
+      }
+      screenTabs.forEach((tab, i) => {
+        tab.addEventListener("click", () => selectScreen(tab));
+        tab.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); selectScreen(screenTabs[(i + (e.key === "ArrowRight" ? 1 : -1) + screenTabs.length) % screenTabs.length], true); } });
+      });
+
+      /* Embedded Google Forms mount (reads window.JURISLOCAL_FORM_CONFIG) */
+      const formCfg = window.JURISLOCAL_FORM_CONFIG || {};
+      const rawUrl = (typeof formCfg.formUrl === "string" ? formCfg.formUrl : "").trim();
+      const formWrap = document.querySelector("#google-form-wrap");
+      const formIframe = document.querySelector("#google-form-iframe");
+      const formPlaceholder = document.querySelector("#google-form-placeholder");
+      const formExtLink = document.querySelector("#google-form-ext-link");
+      if (rawUrl && /^https:\/\//i.test(rawUrl) && formWrap && formIframe) {
+        let embedUrl = rawUrl;
+        let directUrl = rawUrl;
+        try {
+          const u = new URL(rawUrl);
+          if (/docs\.google\.com$/i.test(u.hostname) && /\/forms\//i.test(u.pathname)) {
+            const embedObj = new URL(u.toString());
+            embedObj.searchParams.set("embedded", "true");
+            embedUrl = embedObj.toString();
+            const directObj = new URL(u.toString());
+            directObj.searchParams.delete("embedded");
+            directUrl = directObj.toString();
+          }
+        } catch {}
+        const h = Number(formCfg.height) > 300 ? Number(formCfg.height) : 760;
+        formIframe.style.height = h + "px";
+        formIframe.addEventListener("load", () => formWrap.classList.add("is-loaded"), { once: true });
+        formIframe.src = embedUrl;
+        formWrap.hidden = false;
+        if (formPlaceholder) formPlaceholder.hidden = true;
+        if (formExtLink) {
+          formExtLink.href = directUrl;
+          formExtLink.hidden = false;
+        }
+      }
+    })();
+
+    (() => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+      const targets = document.querySelectorAll('.section-head, .risk-copy, .risk-card, .demo-layout, .key-card, .principle, .flow, .workflow-frame, .deployment-layout > *, .faq-grid > *, .consult-panel');
+      document.documentElement.classList.add('reveal-on');
+      const io = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('is-in'); io.unobserve(entry.target); } }), { rootMargin: '0px 0px -8% 0px' });
+      targets.forEach(el => { el.classList.add('rv'); io.observe(el); });
+    })();
+
+    /* Obsidian Hardware Enclave Canvas */
+    (() => {
+      const story = document.querySelector('.o-story'), sticky = story && story.querySelector('.o-sticky');
+      const railItems = story ? [...story.querySelectorAll('.o-rail li')] : [], railButtons = story ? [...story.querySelectorAll('.o-rail button[data-jump]')] : [];
+      const statusText = document.querySelector('#field-status-text'), stage = document.querySelector('.enclave'), canvas = stage && stage.querySelector('canvas');
+      const storyOn = document.documentElement.classList.contains('story-on'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const desktopMQ = matchMedia('(min-width: 960px) and (min-height: 660px)');
+      const statusLabels = ['所内環境で処理', '所内AIが資料を整理中', '外部送信を境界で遮断', '担当者が根拠を確認・承認'];
+      let activeStep = storyOn ? 0 : 3;
+
+      function applyStep(step) {
+        activeStep = step; story.dataset.step = String(step);
+        railItems.forEach((item, i) => { item.classList.toggle('is-active', i <= step); item.classList.toggle('is-current', i === step); });
+        railButtons.forEach((btn, i) => i === step ? btn.setAttribute('aria-current', 'step') : btn.removeAttribute('aria-current'));
+        if (statusText) statusText.textContent = statusLabels[step];
+      }
+      if (story && sticky && storyOn) {
+        let current = -1, queued = false; const jumpTargets = [0, 0.28, 0.58, 0.9];
+        const measure = () => {
+          queued = false; if (!desktopMQ.matches) return;
+          const rect = story.getBoundingClientRect(), pinTop = parseFloat(getComputedStyle(sticky).top) || 0, dist = rect.height - sticky.offsetHeight;
+          const p = dist > 0 ? Math.min(1, Math.max(0, (pinTop - rect.top) / dist)) : 0;
+          const step = p < .16 ? 0 : p < .45 ? 1 : p < .75 ? 2 : 3;
+          if (step !== current) { current = step; applyStep(step); }
+        };
+        const req = () => { if (!queued) { queued = true; requestAnimationFrame(measure); } };
+        window.addEventListener('scroll', req, { passive: true }); window.addEventListener('resize', req);
+        applyStep(0); measure();
+        railButtons.forEach((btn, idx) => {
+          btn.addEventListener('click', () => {
+            if (!desktopMQ.matches) { current = idx; applyStep(idx); return; }
+            const pinTop = parseFloat(getComputedStyle(sticky).top) || 0, top = story.getBoundingClientRect().top + window.scrollY, dist = story.offsetHeight - sticky.offsetHeight;
+            window.scrollTo({ top: Math.max(0, top - pinTop + dist * jumpTargets[idx]), behavior: 'smooth' });
+          });
+        });
+      }
+
+      if (!canvas || !canvas.getContext) return;
+      const ctx = canvas.getContext('2d');
+      const W = 680, H = 460, B = { x: 34, y: 44, w: 490, h: 372, r: 16 };
+      const core = { x: 282, y: 230 }, docs = [{ x: 112, y: 138 }, { x: 96, y: 230 }, { x: 112, y: 318 }], desk = { x: 444, y: 230 }, cloud = { x: 608, y: 110 };
+      const RGB = { em: '52,211,153', emDeep: '16,185,129', white: '250,250,250', warn: '251,113,133' };
+      const rgba = (n, a) => `rgba(${RGB[n]},${a})`;
+      const perimeter = 2 * (B.w + B.h) - 8 * B.r + 2 * Math.PI * B.r;
+      let k = 1, raf = 0, running = false, last = 0;
+      const parts = [], ripples = [], pulse = { doc: [0, 0, 0], desk: 0, core: 0 }, timers = { inbound: .15, out: .9, probe: 1.0 }, vis = { s1: .45, s2: .35, s3: .35 };
+
+      function wallHit(angle) {
+        const dx = Math.cos(angle), dy = Math.sin(angle);
+        const tx = dx > 0 ? (B.x + B.w - core.x) / dx : dx < 0 ? (B.x - core.x) / dx : Infinity;
+        const ty = dy > 0 ? (B.y + B.h - core.y) / dy : dy < 0 ? (B.y - core.y) / dy : Infinity;
+        const d = Math.min(tx, ty);
+        return { x: core.x + dx * d, y: core.y + dy * d, tx: tx < ty ? 0 : 1, ty: tx < ty ? 1 : 0 };
+      }
+      const cloudHit = wallHit(Math.atan2(cloud.y - core.y, cloud.x - core.x));
+      const quad = (a, c, b, u) => { const v = 1 - u; return { x: v * v * a.x + 2 * v * u * c.x + u * u * b.x, y: v * v * a.y + 2 * v * u * c.y + u * u * b.y }; };
+      const ease = u => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+
+      function spawnInbound() {
+        const i = Math.floor(Math.random() * docs.length), a = docs[i];
+        const c = { x: (a.x + core.x) / 2, y: (a.y + core.y) / 2 + (Math.random() - .5) * 56 };
+        pulse.doc[i] = 1;
+        parts.push({ color: 'em', age: 0, dur: 1.4 + Math.random() * .5, at: u => quad(a, c, core, ease(u)), end() { pulse.core = 1; } });
+      }
+      function spawnOut() {
+        const c = { x: (core.x + desk.x) / 2, y: core.y + (Math.random() - .5) * 46 };
+        parts.push({ color: 'white', age: 0, dur: 1.2, at: u => quad(core, c, desk, ease(u)), end() { pulse.desk = 1; } });
+      }
+      function spawnProbe() {
+        let angle = Math.random() * Math.PI * 2;
+        if (Math.abs(Math.abs(Math.cos(angle)) - Math.abs(Math.sin(angle))) < .25) angle += .5;
+        const hit = Math.random() < .6 ? cloudHit : wallHit(angle);
+        parts.push({ color: 'warn', age: 0, dur: 2.0, hit, fired: false, at: u => { const g = u < .5 ? 1 - Math.pow(1 - u * 2, 2) : 1 - Math.pow((u - .5) * 2, 2); return { x: core.x + (hit.x - core.x) * g, y: core.y + (hit.y - core.y) * g }; } });
+      }
+      function update(dt) {
+        const lerp = Math.min(1, dt * 4.5);
+        vis.s1 += ((activeStep >= 1 ? 1 : .45) - vis.s1) * lerp; vis.s2 += ((activeStep >= 2 ? 1 : .35) - vis.s2) * lerp; vis.s3 += ((activeStep >= 3 ? 1 : .35) - vis.s3) * lerp;
+        for (const n of Object.keys(timers)) timers[n] -= dt;
+        if (timers.inbound <= 0) { spawnInbound(); timers.inbound = activeStep === 1 ? .24 : .55; }
+        if (timers.probe <= 0) { if (activeStep === 0 || activeStep >= 2) spawnProbe(); timers.probe = activeStep === 2 ? .72 : 2.0; }
+        if (timers.out <= 0) { if (activeStep === 0 || activeStep >= 3) spawnOut(); timers.out = activeStep === 3 ? .52 : 1.5; }
+        for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.age += dt; const u = p.age / p.dur; if (p.hit && !p.fired && u >= .5) { p.fired = true; ripples.push({ ...p.hit, age: 0 }); } if (u >= 1) { if (p.end) p.end(); parts.splice(i, 1); } }
+        for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].age += dt; if (ripples[i].age > 1) ripples.splice(i, 1); }
+        pulse.core = Math.max(0, pulse.core - dt * 2.4); pulse.desk = Math.max(0, pulse.desk - dt * 1.6); pulse.doc = pulse.doc.map(v => Math.max(0, v - dt * 2));
+      }
+      function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath(); }
+      function draw(t) {
+        ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
+        /* Fine dot matrix */
+        ctx.fillStyle = rgba('white', .07);
+        for (let y = 18; y < H; y += 22) for (let x = 18; x < W; x += 22) ctx.fillRect(x, y, 1.1, 1.1);
+        /* External Cloud + X */
+        ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = activeStep === 2 ? rgba('warn', .8) : rgba('white', .24);
+        const cx = cloud.x, cy = cloud.y;
+        ctx.beginPath(); ctx.moveTo(cx - 22, cy + 14); ctx.bezierCurveTo(cx - 38, cy + 14, cx - 38, cy - 8, cx - 21, cy - 8); ctx.bezierCurveTo(cx - 19, cy - 28, cx + 9, cy - 30, cx + 13, cy - 12); ctx.bezierCurveTo(cx + 32, cy - 16, cx + 36, cy + 14, cx + 19, cy + 14); ctx.closePath(); ctx.stroke();
+        ctx.strokeStyle = rgba('warn', .2 + vis.s2 * .45); ctx.beginPath(); ctx.moveTo(cloudHit.x + 24, cloudHit.y - 10); ctx.lineTo(cx - 34, cy + 5); ctx.stroke(); ctx.setLineDash([]);
+        const mx = cloudHit.x + 14, my = cloudHit.y - 6; ctx.strokeStyle = rgba('warn', .55 + vis.s2 * .45); ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(mx - 4.5, my - 4.5); ctx.lineTo(mx + 4.5, my + 4.5); ctx.moveTo(mx + 4.5, my - 4.5); ctx.lineTo(mx - 4.5, my + 4.5); ctx.stroke(); ctx.restore();
+        /* Enclave Chassis */
+        rr(B.x, B.y, B.w, B.h, B.r);
+        const bg = ctx.createRadialGradient(core.x, core.y, 10, core.x, core.y, 310);
+        bg.addColorStop(0, `rgba(16,185,129,${.1 + vis.s1 * .1})`); bg.addColorStop(1, 'rgba(18,18,22,.85)');
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.strokeStyle = rgba('white', .18 + vis.s2 * .2); ctx.lineWidth = 1.5; ctx.stroke();
+        /* Emerald perimeter scan */
+        const dash = 76 + vis.s2 * 36; ctx.setLineDash([dash, perimeter - dash]); ctx.lineDashOffset = -((t * 58) % perimeter);
+        ctx.strokeStyle = rgba('em', .7 + vis.s2 * .3); ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.lineDashOffset = -((t * 58 + perimeter / 2) % perimeter); ctx.stroke(); ctx.setLineDash([]);
+        /* Nodes */
+        ctx.setLineDash([2, 6]); ctx.lineWidth = 1; ctx.strokeStyle = rgba('em', .18 + vis.s1 * .2);
+        for (const d of docs) { ctx.beginPath(); ctx.moveTo(core.x, core.y); ctx.lineTo(d.x, d.y); ctx.stroke(); }
+        ctx.strokeStyle = rgba('white', .16 + vis.s3 * .28); ctx.beginPath(); ctx.moveTo(core.x, core.y); ctx.lineTo(desk.x, desk.y); ctx.stroke(); ctx.setLineDash([]);
+        docs.forEach((d, i) => {
+          const w = 30, h = 38, x = d.x - 15, y = d.y - 19, p = pulse.doc[i];
+          rr(x, y, w, h, 4); ctx.fillStyle = '#141418'; ctx.fill();
+          ctx.strokeStyle = p > .1 ? rgba('em', .7 + p * .3) : rgba('white', .28 + vis.s1 * .22); ctx.lineWidth = 1.3; ctx.stroke();
+          ctx.strokeStyle = rgba('em', .55); ctx.beginPath(); ctx.moveTo(x + 7, y + 14); ctx.lineTo(x + 23, y + 14); ctx.moveTo(x + 7, y + 21); ctx.lineTo(x + 23, y + 21); ctx.moveTo(x + 7, y + 28); ctx.lineTo(x + 17, y + 28); ctx.stroke();
+        });
+        /* Desk */
+        const dp = pulse.desk;
+        if (dp > 0) { ctx.beginPath(); ctx.arc(desk.x, desk.y, 20 + (1 - dp) * 18, 0, Math.PI * 2); ctx.strokeStyle = rgba('white', dp * .55); ctx.lineWidth = 1.3; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(desk.x, desk.y, 21, 0, Math.PI * 2); ctx.fillStyle = '#141418'; ctx.fill();
+        ctx.strokeStyle = vis.s3 > .6 ? '#fafafa' : rgba('white', .35); ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(desk.x - 7, desk.y); ctx.lineTo(desk.x - 2, desk.y + 6); ctx.lineTo(desk.x + 8, desk.y - 6); ctx.strokeStyle = rgba('em', .9); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
+        /* Flow */
+        for (const p of parts) {
+          const u = Math.min(1, p.age / p.dur), ret = p.hit && u > .5, col = p.hit ? (ret ? 'em' : 'warn') : p.color;
+          for (let j = 6; j >= 0; j--) { const uu = u - j * .018; if (uu < 0) continue; const pt = p.at(uu), f = 1 - j / 7; ctx.fillStyle = rgba(col, f * (j === 0 ? 1 : .45)); ctx.beginPath(); ctx.arc(pt.x, pt.y, j === 0 ? 2.6 : 2 * f, 0, Math.PI * 2); ctx.fill(); }
+        }
+        for (const r of ripples) {
+          const e = 1 - Math.pow(1 - r.age, 3);
+          ctx.save(); rr(B.x, B.y, B.w, B.h, B.r); ctx.clip(); ctx.strokeStyle = rgba('em', (1 - e) * .85); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(r.x, r.y, 5 + e * 40, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+          const len = 10 + e * 50; ctx.strokeStyle = rgba('white', 1 - e); ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r.x - r.tx * len, r.y - r.ty * len); ctx.lineTo(r.x + r.tx * len, r.y + r.ty * len); ctx.stroke(); ctx.lineCap = 'butt';
+        }
+        /* Core */
+        const p = pulse.core;
+        ctx.lineWidth = 1; ctx.strokeStyle = rgba('white', .12); ctx.beginPath(); ctx.arc(core.x, core.y, 62, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.8; ctx.strokeStyle = rgba('em', .55 + vis.s1 * .4); ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) { const a = t * (.32 + vis.s1 * .25) + i * Math.PI * 2 / 3; ctx.beginPath(); ctx.arc(core.x, core.y, 46, a, a + 1.1); ctx.stroke(); }
+        ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.arc(core.x, core.y, 21 + p * 1.4, 0, Math.PI * 2); ctx.fillStyle = '#10b981'; ctx.fill();
+        ctx.fillStyle = '#041d15'; ctx.font = '700 13px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('AI', core.x, core.y + .5);
+      }
+      const resize = () => { const r = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.max(1, Math.round(r.width * dpr)); canvas.height = Math.max(1, Math.round(r.width * dpr * H / W)); k = canvas.width / W; if (!running) draw(last); };
+      const frame = now => { const t = now / 1000, dt = Math.min(.05, last ? t - last : .016); last = t; update(dt); draw(t); if (running) raf = requestAnimationFrame(frame); };
+      const start = () => { if (!running && !reduce) { running = true; last = 0; raf = requestAnimationFrame(frame); } }, stop = () => { running = false; cancelAnimationFrame(raf); };
+      for (let i = 0; i < 55; i++) update(1 / 30); resize(); new ResizeObserver(resize).observe(stage);
+      if (reduce) { draw(1.2); return; }
+      new IntersectionObserver(es => (es[0].isIntersecting ? start() : stop())).observe(stage);
+      document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    })();
+
+    /* 所内LLM トークンストリーミング・アニメーション（全タスク切替・自動進行・ヒーロー連動） */
+    (() => {
+      const root = document.querySelector('[data-llm-live]');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* 1. ヒーロー直下（テレメトリ欄）の1行ライブ推論ティッカー */
+      const heroStatus = document.querySelector('#field-status-text') || document.querySelector('#mono-status');
+      if (heroStatus && !reduce) {
+        const lines = [
+          '所内AI: 面談メモから事実関係を抽出中...',
+          '所内AI: 銀行明細 280万円 と書面案 300万円 の差を検出',
+          '所内AI: 根拠番号 [資料01][資料02] を紐づけ完了',
+          '所内AI: 外部送信 0 KB — 担当者確認待ちへ保存'
+        ];
+        let li = 0, ci = 0, hold = 0, userPaused = false;
+        const heroEl = document.querySelector('.o-story, .s-story, #monolith');
+        if (heroEl) {
+          heroEl.addEventListener('click', e => {
+            if (e.target.closest('button')) { userPaused = true; setTimeout(() => { userPaused = false; }, 5000); }
+          });
+        }
+        setInterval(() => {
+          if (document.hidden || userPaused) return;
+          const target = lines[li];
+          if (hold > 0) { hold--; return; }
+          if (ci < target.length) {
+            ci = Math.min(target.length, ci + (Math.random() < .35 ? 2 : 1));
+            heroStatus.textContent = target.slice(0, ci) + (ci < target.length ? '▍' : '');
+            if (ci === target.length) hold = 28;
+          } else {
+            li = (li + 1) % lines.length;
+            ci = 0;
+          }
+        }, 62);
+      }
+
+      /* 2. 日々の案件業務：本格トークンストリーミング・コンソール */
+      if (!root) return;
+      const tabs = [...root.querySelectorAll('[data-llm-tab]')];
+      const promptEl = root.querySelector('[data-llm-prompt]');
+      const streamEl = root.querySelector('[data-llm-stream]');
+      const stateEl = root.querySelector('[data-llm-state]');
+      const tokensEl = root.querySelector('[data-llm-tokens]');
+      const speedEl = root.querySelector('[data-llm-speed]');
+      const replayBtn = root.querySelector('[data-llm-replay]');
+
+      const scenarios = [
+        {
+          prompt: '面談記録と添付明細から「確認済みの事実・推測・不足資料」を根拠番号付きで整理してください。',
+          tokens: [
+            { t: 'h', v: '■ 確認できた事実' },
+            { t: 'br' },
+            { t: 'p', v: '・6月15日に ' }, { t: 'b', v: '280万円の振込記録' }, { t: 'p', v: ' を確認 ' }, { t: 'ref', v: '資料02' },
+            { t: 'br' },
+            { t: 'p', v: '・当事者間で返金期日について協議した履歴あり ' }, { t: 'ref', v: '資料03' },
+            { t: 'br' }, { t: 'br' },
+            { t: 'h', v: '■ 推測・確認が必要な点' },
+            { t: 'br' },
+            { t: 'p', v: '・相手方は返金の意向を示しているが、合意書面は未締結 ' }, { t: 'ref', v: '資料03' },
+            { t: 'br' }, { t: 'br' },
+            { t: 'h', v: '■ 不足している資料（要取得）' },
+            { t: 'br' },
+            { t: 'warn', v: '⚠ 振込原本および合意メール全文の提出待ち' },
+            { t: 'br' },
+            { t: 'note', v: '→ 自動確定せず「担当者確認待ち」として保留しました。' }
+          ]
+        },
+        {
+          prompt: '整理済みの事実関係をもとに、事務所書式で「調査・確認報告書」の初稿を作成してください。',
+          tokens: [
+            { t: 'h', v: '調査・確認報告書（下書き v1）' },
+            { t: 'br' },
+            { t: 'p', v: '1. 相談の経緯：依頼者より金銭返還請求に関する事実関係の整理依頼を受領 ' }, { t: 'ref', v: '資料03' },
+            { t: 'br' },
+            { t: 'p', v: '2. 確認済み事実：銀行取引明細（抜粋）にて ' }, { t: 'b', v: '2,800,000円' }, { t: 'p', v: ' の送金を確認 ' }, { t: 'ref', v: '資料02' },
+            { t: 'br' },
+            { t: 'p', v: '3. 確認事項：提出書面案の記載額 ' }, { t: 'warn', v: '3,000,000円' }, { t: 'p', v: ' との差額20万円について原本照合が必要 ' }, { t: 'ref', v: '資料01' },
+            { t: 'br' }, { t: 'br' },
+            { t: 'note', v: '→ 弁護士による加筆・承認後に最終版として確定できます。' }
+          ]
+        },
+        {
+          prompt: '提出書面案と銀行明細・面談記録を突き合わせ、金額や日付の食い違いを洗い出してください。',
+          tokens: [
+            { t: 'h', v: '■ 提出前照合の結果（不一致候補 2件）' },
+            { t: 'br' },
+            { t: 'p', v: '1. 支払金額：書面案 ' }, { t: 'warn', v: '300万円' }, { t: 'p', v: ' ≠ 銀行明細 ' }, { t: 'b', v: '280万円' }, { t: 'p', v: ' ' }, { t: 'ref', v: '資料01' }, { t: 'ref', v: '資料02' },
+            { t: 'br' },
+            { t: 'p', v: '2. 返金期限：書面案 ' }, { t: 'warn', v: '7月20日' }, { t: 'p', v: ' ≠ 面談記録 ' }, { t: 'b', v: '7月31日' }, { t: 'p', v: ' ' }, { t: 'ref', v: '資料01' }, { t: 'ref', v: '資料03' },
+            { t: 'br' }, { t: 'br' },
+            { t: 'note', v: '→ いずれも自動修正せず、原資料の該当箇所を並べて提示します。' }
+          ]
+        }
+      ];
+
+      let currentIdx = 0, runId = 0, autoTimer = 0, hasStarted = false, manualLock = false;
+
+      function renderInstant(idx) {
+        const sc = scenarios[idx];
+        promptEl.textContent = sc.prompt;
+        streamEl.innerHTML = '';
+        let totalChars = 0;
+        for (const seg of sc.tokens) {
+          if (seg.t === 'br') { streamEl.appendChild(document.createElement('br')); continue; }
+          const el = makeNode(seg.t);
+          el.textContent = seg.v;
+          totalChars += seg.v.length;
+          streamEl.appendChild(el);
+        }
+        stateEl.textContent = '生成完了（担当者確認待ち）';
+        tokensEl.textContent = Math.round(totalChars * 0.85) + ' tok';
+        speedEl.textContent = 'LOCAL READY';
+      }
+
+      function makeNode(type) {
+        if (type === 'h') { const s = document.createElement('span'); s.className = 'llm-h'; return s; }
+        if (type === 'b') { const s = document.createElement('strong'); s.className = 'llm-b'; return s; }
+        if (type === 'ref') { const s = document.createElement('span'); s.className = 'llm-ref'; return s; }
+        if (type === 'warn') { const s = document.createElement('span'); s.className = 'llm-warn'; return s; }
+        if (type === 'note') { const s = document.createElement('span'); s.className = 'llm-note'; return s; }
+        return document.createElement('span');
+      }
+
+      function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+      async function play(idx, isAuto = false) {
+        const myRun = ++runId;
+        clearTimeout(autoTimer);
+        currentIdx = idx;
+        tabs.forEach((b, i) => b.setAttribute('aria-selected', String(i === idx)));
+        if (reduce) { renderInstant(idx); return; }
+
+        const sc = scenarios[idx];
+        promptEl.textContent = sc.prompt;
+        streamEl.innerHTML = '';
+        const cursor = document.createElement('span');
+        cursor.className = 'llm-cursor';
+        cursor.setAttribute('aria-hidden', 'true');
+        cursor.textContent = '▍';
+        streamEl.appendChild(cursor);
+
+        root.classList.add('is-streaming');
+        stateEl.textContent = '所内資料を読み込み中...';
+        tokensEl.textContent = '0 tok';
+        speedEl.textContent = 'PREFILL';
+
+        await sleep(340);
+        if (myRun !== runId) return;
+
+        stateEl.textContent = '所内AIが生成中...';
+        let chars = 0;
+        const startT = performance.now();
+
+        for (const seg of sc.tokens) {
+          if (myRun !== runId) return;
+          if (seg.t === 'br') {
+            streamEl.insertBefore(document.createElement('br'), cursor);
+            await sleep(95);
+            continue;
+          }
+          const node = makeNode(seg.t);
+          streamEl.insertBefore(node, cursor);
+          if (seg.t === 'ref') {
+            node.textContent = seg.v;
+            chars += 4;
+            await sleep(75);
+          } else {
+            let pos = 0;
+            while (pos < seg.v.length) {
+              if (myRun !== runId) return;
+              const step = 1 + Math.floor(Math.random() * 3);
+              const chunk = seg.v.slice(pos, pos + step);
+              node.textContent += chunk;
+              pos += chunk.length;
+              chars += chunk.length;
+              const elapsed = Math.max(0.15, (performance.now() - startT) / 1000);
+              const tok = Math.max(1, Math.round(chars * 0.85));
+              tokensEl.textContent = tok + ' tok';
+              speedEl.textContent = Math.min(68, Math.max(36, Math.round(tok / elapsed))) + ' tok/s';
+              const lastCh = chunk[chunk.length - 1];
+              const delay = (lastCh === '。' || lastCh === '：') ? 130 : 20 + Math.random() * 24;
+              await sleep(delay);
+            }
+          }
+        }
+
+        if (myRun !== runId) return;
+        root.classList.remove('is-streaming');
+        stateEl.textContent = '生成完了（外部送信 0 KB ・ 要担当者確認）';
+        if (!manualLock) {
+          autoTimer = setTimeout(() => {
+            if (!document.hidden && !manualLock) play((currentIdx + 1) % scenarios.length, true);
+          }, 4200);
+        }
+      }
+
+
+      tabs.forEach(btn => btn.addEventListener('click', () => {
+        manualLock = true;
+        play(Number(btn.dataset.llmTab));
+      }));
+      replayBtn.addEventListener('click', () => {
+        play(currentIdx);
+      });
+
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(entries => {
+          if (entries[0].isIntersecting && !hasStarted) {
+            hasStarted = true;
+            play(0, true);
+            io.disconnect();
+          }
+        }, { threshold: 0.2 });
+        io.observe(root);
+      } else {
+        play(0, true);
+      }
+    })();
+
+
+    /* 全セクション共通モーション・コレオグラフィ */
+    (() => {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) return;
+      document.documentElement.classList.add('mo-on');
+
+      /* 1. ヘッダー進捗バー */
+      const header = document.querySelector('.site-header');
+      if (header) {
+        const bar = document.createElement('div');
+        bar.className = 'scroll-progress';
+        bar.setAttribute('aria-hidden', 'true');
+        header.appendChild(bar);
+        let ticking = false;
+        const updateBar = () => {
+          ticking = false;
+          const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+          const ratio = Math.min(1, Math.max(0, window.scrollY / max));
+          bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        };
+        window.addEventListener('scroll', () => {
+          if (!ticking) { ticking = true; requestAnimationFrame(updateBar); }
+        }, { passive: true });
+        updateBar();
+      }
+
+      /* 2. ヒーロー初回スタガー */
+      const heroItems = document.querySelectorAll(
+        '.o-panel[data-for="0"] > *, .s-panel[data-for="0"] > *, .t-hero-top > *, .vault-chassis, .schem-box, .monolith'
+      );
+      heroItems.forEach((el, i) => {
+        el.classList.add('hero-enter');
+        el.style.setProperty('--d', Math.min(i * 75, 420) + 'ms');
+      });
+
+      /* 3. ヒーロービジュアルの繊細な3Dチルト（デスクトップ・精密ポインタのみ） */
+      const tiltTarget = document.querySelector('.vault-chassis, .schem-box, .monolith');
+      if (tiltTarget && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        tiltTarget.addEventListener('pointermove', e => {
+          const r = tiltTarget.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width - 0.5;
+          const ny = (e.clientY - r.top) / r.height - 0.5;
+          tiltTarget.style.transform = `perspective(1200px) rotateX(${(-ny * 3.2).toFixed(2)}deg) rotateY(${(nx * 3.2).toFixed(2)}deg)`;
+        });
+        tiltTarget.addEventListener('pointerleave', () => {
+          tiltTarget.style.transform = '';
+        });
+      }
+
+      /* 4. 全セクションのリッチなスクロール出現（方向＆スタガー設定） */
+      const revealGroups = [
+        { sel: '.spec-item, .spec-card', stagger: 70 },
+        { sel: '.section-head, .risk-copy', stagger: 0 },
+        { sel: '.risk-card.is-warning', dir: 'left', stagger: 0 },
+        { sel: '.risk-card.is-local', dir: 'right', stagger: 100 },
+        { sel: '.demo-layout, .poc-shell', dir: 'scale', stagger: 80 },
+        { sel: '.llm-live', dir: 'scale', stagger: 0 },
+        { sel: '.key-card', stagger: 90 },
+        { sel: '.principle', stagger: 90 },
+        { sel: '.flow-step', stagger: 75 },
+        { sel: '.workflow-frame', dir: 'scale', stagger: 0 },
+        { sel: '.deployment-layout > div', stagger: 90 },
+        { sel: '.deployment-step', stagger: 90 },
+        { sel: 'details.faq', stagger: 55 },
+        { sel: '.consult-panel', dir: 'scale', stagger: 0 },
+      ];
+      const observed = [];
+      revealGroups.forEach(group => {
+        document.querySelectorAll(group.sel).forEach((el, idx) => {
+          if (el.classList.contains('mo-rv')) return;
+          el.classList.add('mo-rv');
+          if (group.dir) el.dataset.mo = group.dir;
+          if (group.stagger) el.style.setProperty('--rv-d', Math.min(idx * group.stagger, 360) + 'ms');
+          observed.push(el);
+        });
+      });
+
+      /* 比較リスト・仕様チップの連鎖ディレイ */
+      document.querySelectorAll('.risk-points, .spec-chips').forEach(list => {
+        [...list.children].forEach((li, i) => li.style.setProperty('--li-d', (120 + i * 80) + 'ms'));
+      });
+
+      if ('IntersectionObserver' in window) {
+        const moIO = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-in');
+            moIO.unobserve(entry.target);
+          });
+        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
+        observed.forEach(el => moIO.observe(el));
+      } else {
+        observed.forEach(el => el.classList.add('is-in'));
+      }
+
+      /* 5. カード上のカーソル追従スポットライト */
+      if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        document.querySelectorAll('.risk-card, .principle, .spec-card').forEach(card => {
+          card.addEventListener('pointermove', e => {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+            card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+          });
+        });
+      }
+
+      /* 6. 運用フロー（STEP 01→04）の循環パルス */
+      const flowSteps = [...document.querySelectorAll('.flow-step')];
+      if (flowSteps.length) {
+        let fi = 0;
+        const setFlow = idx => flowSteps.forEach((s, i) => s.classList.toggle('is-pulse', i === idx));
+        setFlow(0);
+        setInterval(() => {
+          if (document.hidden) return;
+          fi = (fi + 1) % flowSteps.length;
+          setFlow(fi);
+        }, 1900);
+        flowSteps.forEach((s, i) => s.addEventListener('mouseenter', () => { fi = i; setFlow(i); }));
+      }
+    })();
+
+
+    /* 題名（H1 / H2 / セクションラベル）のキネティック・タイポグラフィ */
+    (() => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      function splitHeading(heading, stepMs, baseDelay) {
+        if (heading.dataset.ktSplit) return;
+        heading.dataset.ktSplit = '1';
+        const rawText = heading.textContent.replace(/\s+/g, ' ').trim();
+        if (rawText) heading.setAttribute('aria-label', rawText);
+
+        let idx = 0;
+        function walk(node) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const text = node.nodeValue;
+            if (!text) return;
+            const frag = document.createDocumentFragment();
+            for (const ch of Array.from(text)) {
+              if (ch === '\n' || ch === '\r') continue;
+              const span = document.createElement('span');
+              span.className = 'kt-char';
+              span.setAttribute('aria-hidden', 'true');
+              span.textContent = ch === ' ' ? '\u00A0' : ch;
+              span.style.setProperty('--cd', (baseDelay + idx * stepMs) + 'ms');
+              idx++;
+              frag.appendChild(span);
+            }
+            node.parentNode.replaceChild(frag, node);
+            return;
+          }
+          if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'BR') {
+            [...node.childNodes].forEach(walk);
+          }
+        }
+        [...heading.childNodes].forEach(walk);
+        heading.classList.add('kt-ready');
+      }
+
+      /* 1. ヒーロー H1 はページ表示直後にキネティック出現 */
+      const h1 = document.querySelector('main h1');
+      if (h1) {
+        h1.classList.remove('hero-enter');
+        splitHeading(h1, 28, 70);
+        requestAnimationFrame(() => requestAnimationFrame(() => h1.classList.add('kt-in')));
+      }
+
+      /* 2. ヒーロー内ステップ見出し（01〜03）はステップ切替と連動 */
+      document.querySelectorAll('.o-panel[data-for] h2, .s-panel[data-for] h2').forEach(h2 => {
+        splitHeading(h2, 22, 60);
+      });
+
+      /* 3. 全セクション H2 とラベル（section-label / eyebrow）をスクロール連動で起動 */
+      const scrollHeadings = [...document.querySelectorAll('section h2')].filter(
+        h => !h.closest('.o-panel, .s-panel')
+      );
+      scrollHeadings.forEach(h2 => splitHeading(h2, 22, 40));
+
+      const labels = [...document.querySelectorAll('.section-label, .eyebrow')];
+      const allTargets = [...scrollHeadings, ...labels];
+
+      if ('IntersectionObserver' in window) {
+        const ktIO = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('kt-in');
+            ktIO.unobserve(entry.target);
+          });
+        }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
+        allTargets.forEach(el => ktIO.observe(el));
+      } else {
+        allTargets.forEach(el => el.classList.add('kt-in'));
+      }
+    })();
+
+  </script>
+</body>
+</html>
